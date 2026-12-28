@@ -9,11 +9,10 @@ Wallminder is a board for your home. It shows your chores, your appointments and
 1. [Install Wallminder](install.md)
 2. [Add devices](devices.md): phones, computers and a wall TV
 3. [Connect a calendar](calendar.md)
-4. [Use the board](use.md)
+4. [Use the board](use.md): chores, Vacation mode and Pookie Mode
 
 ## Use it each day
 
-- [Use the board](use.md): chores, Vacation mode and Pookie Mode
 - [Know when to leave](leave.md)
 - [Get alerts](alerts.md)
 - [Settings](settings.md): each setting and its function
