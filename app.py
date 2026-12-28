@@ -44,7 +44,7 @@ import net
 import tv
 import webcal
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 API, OLDEST_APP = 1, 1  # raise API when an app needs something new here, and OLDEST_APP when older apps stop working
 SCHEMA = 3  # raise it with every change to the tables, which also has to work on an older board
 

@@ -1470,7 +1470,7 @@ class Maps(Base):
     def test_settings_are_tried_before_saving_and_the_key_stays_on_the_server(self):
         self.jam, good = 45, "k" * 39
         app.save_settings(self.db, {"home": " 2 New St ", "google_key": good})
-        self.assertEqual(app.settings(), {"home": "2 New St", "google_key": True, "finder": "", "router": "", "clock": "12", "zone": "", "version": app.VERSION, "calendars": [], "accounts": []})
+        self.assertEqual(app.settings(), {"home": "2 New St", "google_key": True, "finder": "", "router": "", "clock": "12", "zone": "", "version": app.VERSION, "calendars": [], "accounts": [], "art_feeds": []})
         self.assertEqual(app.save_settings(self.db, {"home": "3 New St"}), "2 NEW ST, TOWN")  # shown, so the owner can check it
         self.assertEqual(app.save_settings(self.db, {"home": "3 New St"}), "")  # nothing new to check
         app.save_settings(self.db, {"home": "2 New St"})
@@ -1484,7 +1484,7 @@ class Maps(Base):
         self.assertEqual((maps.HOME, maps.GOOGLE_KEY), ("2 New St", good))
         self.assertEqual(os.stat(app.DB).st_mode & 0o777, 0o600)
         app.save_settings(self.db, {"google_key": ""})
-        self.assertEqual(app.settings(), {"home": "2 New St", "google_key": False, "finder": "", "router": "", "clock": "12", "zone": "", "version": app.VERSION, "calendars": [], "accounts": []})
+        self.assertEqual(app.settings(), {"home": "2 New St", "google_key": False, "finder": "", "router": "", "clock": "12", "zone": "", "version": app.VERSION, "calendars": [], "accounts": [], "art_feeds": []})
 
     def test_traffic_is_checked_only_shortly_before_leaving(self):
         self.addCleanup(setattr, maps, "GOOGLE_KEY", maps.GOOGLE_KEY)
