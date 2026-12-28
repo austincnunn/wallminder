@@ -10,6 +10,7 @@ import os
 import re
 import socket
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
@@ -27,6 +28,7 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 
 import alerts
 import app
+import artfeeds
 import auth
 import backup
 import caldav
@@ -36,6 +38,8 @@ import net
 import push
 import tv
 import webcal
+
+JPEG = b"\xff\xd8\xff\xe0\0\x04\0\0\xff\xc0\0\x11\x08" + struct.pack(">HH", 1080, 1920)  # the start of one, 1920 wide
 
 
 def ts(*a):
@@ -224,14 +228,16 @@ class Board(Base):
         self.assertEqual(skips(), 0)
 
     def test_wall_tv(self):
-        self.assertEqual(app.calendar(self.db)["tv"], {"night": [], "dim": [], "wake": [], "settings": tv.FIRST,
-                                                       "art": {"on": False, "pictures": [{k: p[k] for k in ("id", "title", "by")} for p in tv.pictures()]}})
+        first = app.calendar(self.db)["tv"]
+        art = first.pop("art")
+        self.assertEqual((first, art["on"], len(art["pictures"])), ({"night": [], "dim": [], "wake": [], "settings": tv.FIRST}, False, 24))
+        self.assertTrue(all(p in [{k: q[k] for k in ("id", "title", "by")} for q in tv.pictures()] for p in art["pictures"]))
         mine = tv.FIRST | {"night": "set", "from": "22:30", "to": "06:00", "paintings": False}
         app.set_tv(self.db, mine)
         self.assertEqual(app.calendar(self.db)["tv"]["settings"], mine)
         self.assertTrue(app.good_setting("tv", auth.get(self.db, "tv")))
         for bad in (None, [], {}, tv.FIRST | {"night": "x"}, tv.FIRST | {"night": []}, tv.FIRST | {"from": "24:00"}, tv.FIRST | {"to": 7}, tv.FIRST | {"art": 1},
-                    tv.FIRST | {"night": "set", "to": "22:00"}, tv.FIRST | {"more": 1}, tv.FIRST | {"x": True}):
+                    tv.FIRST | {"night": "set", "to": "22:00"}, tv.FIRST | {"more": 1}, tv.FIRST | {"every": 7}, tv.FIRST | {"every": True}, tv.FIRST | {"x": True}):
             with self.assertRaises(ValueError, msg=bad):
                 app.set_tv(self.db, bad)
         for p in tv.pictures():
@@ -244,48 +250,129 @@ class Board(Base):
             self.assertRegex(p["id"], "^[a-z0-9-]+$")
             self.assertRegex(p["url"], "^https://(openaccess-cdn.clevelandart.org|images-assets.nasa.gov)/[^ ]+$")
             self.assertTrue(p["set"] in ("paintings", "space") and p["title"] and p["by"] and p["from"].startswith("https://"), p)
-        app.set_tv(self.db, {k: v for k, v in tv.FIRST.items() if k != "more"})  # from 1.1.0
-        self.assertFalse(app.calendar(self.db)["tv"]["settings"]["more"])
+        app.set_tv(self.db, {k: v for k, v in tv.FIRST.items() if k not in ("more", "every")})  # from 1.1.0
+        settings = app.calendar(self.db)["tv"]["settings"]
+        self.assertEqual((settings["more"], settings["every"]), (False, 5))
         s, folder, now, got = tv.FIRST | {"art": True, "more": True}, app.art_folder(), datetime(2026, 12, 28, 10), []
+        on_screen = lambda s, at: tv.on_show(s, folder, at)[int(at.timestamp() // 3600) % 24]
+        minutes = lambda s, count, at=now: [on_screen(s, at + timedelta(minutes=m))["id"] for m in range(count)]
 
-        def download(url):
+        def get(url, limit):
             if "bad" in got:
                 raise OSError("offline")
             got.append(url)
-            return b"\xff\xd8\xff" + url.encode()
-
-        def fill(at):
-            while tv.fetch(s, folder, at):
+            return JPEG
+        with mock.patch.object(webcal, "get", get), mock.patch.object(tv, "failed", {}):
+            shown = minutes(tv.FIRST, 80)  # the 16 built-in ones, 5 minutes each
+            self.assertEqual((len(set(shown)), shown[0], shown[5] != shown[4]), (16, shown[4], True))
+            self.assertEqual(len(set(minutes(tv.FIRST | {"every": 60}, 120))), 2)
+            self.assertTrue(all("url" not in p for p in tv.on_show(s, folder, now)))  # nothing is here yet
+            before = on_screen(s, now)
+            self.assertEqual(tv.fetch(s, folder, now), 60)
+            self.assertEqual(on_screen(s, now), before)
+            while tv.fetch(s, folder, now):
                 pass
-            return tv.on_show(s, folder, at)
-        with mock.patch.object(tv, "download", download), mock.patch.object(tv, "failed", {}):
-            built_in = tv.on_show(s, folder, now)
-            self.assertTrue(len(built_in) == tv.KEEP and all("url" not in p for p in built_in))  # nothing is here yet
-            first = fill(now)
-            self.assertEqual(first, tv.turn(s, now))
-            hour = int(now.timestamp() // 3600)
-            self.assertEqual(got[0], next(p["url"] for p in first[hour % 24:] + first[:hour % 24] if "url" in p))  # the one for this hour comes first
-            for h in range(200):  # a picture never changes while a TV shows it
-                a, b = (tv.turn(s, now + timedelta(hours=h, minutes=m)) for m in (0, 59))
-                self.assertEqual(a[(hour + h) % 24], b[(hour + h) % 24])
-            later = fill(now + timedelta(days=1))
-            self.assertEqual(sum(a != b for a, b in zip(first, later)), 6)
-            self.assertLessEqual(len(list(folder.iterdir())), tv.KEEP + 1)
-            got.append("bad")
-            with self.assertRaises(OSError):
-                fill(now + timedelta(days=3))
-            old = tv.on_show(s, folder, now + timedelta(days=3))
-            self.assertTrue(all("url" not in p or (folder / p["id"]).is_file() for p in old))
-            first_try = set(tv.failed)
-            with self.assertRaises(OSError):  # one bad picture doesn't hold up the others
-                fill(now + timedelta(days=3, hours=1))
-            self.assertEqual(len(tv.failed), len(first_try) + 1)
+            self.assertEqual((len(got), on_screen(s, now)), (len(tv.more()), before))  # the picture on the screen stays its 5 minutes
+            step = int(now.timestamp() // 300)
+            self.assertEqual(got[0], next(p["url"] for n in range(99) if "url" in (p := tv.rotation(s)[(step + 1 + n) % len(both)])))
+            later = [on_screen(s, now + timedelta(minutes=5 * n))["id"] for n in range(1, len(both) + 1)]
+            self.assertEqual(len(set(later)), len(both))  # nothing comes back before all were there
+            ahead = tv.on_show(s, folder, now)  # for a TV that loses the board: the start of each hour
+            self.assertEqual(ahead[(int(now.timestamp() // 3600) + 3) % 24], on_screen(s, now + timedelta(hours=3)))
+            self.assertEqual(tv.fetch(s | {"art": False}, folder, now), 0)
             (folder / "mine").write_text("not from the board")
-            self.assertFalse(tv.fetch(s | {"more": False}, folder, now))
+            self.assertEqual(len(list(folder.iterdir())), len(tv.more()) + 1)  # they stay while art is off
+            self.assertEqual(tv.fetch(s | {"more": False}, folder, now), 0)
             self.assertEqual([f.name for f in folder.iterdir()], ["mine"])
-        for answer in (b"<html>", b""):
-            with mock.patch.object(urllib.request, "urlopen", return_value=contextlib.closing(io.BytesIO(answer))), self.assertRaises(ValueError):
-                tv.download("https://x.example")
+            got.append("bad")
+            for n in range(2):  # one bad picture doesn't hold up the others
+                self.assertRaises(OSError, tv.fetch, s, folder, now)
+                self.assertEqual(len(tv.failed), n + 1)
+            with mock.patch.object(tv, "ROOM", 10**18), self.assertRaisesRegex(OSError, "room"):
+                tv.fetch(s, folder, now)
+            self.assertTrue(all("url" not in p for p in tv.on_show(s, folder, now)))
+        with mock.patch.object(webcal, "get", lambda url, limit: b"<html>"), mock.patch.object(tv, "failed", {}):
+            self.assertRaises(ValueError, tv.fetch, s, folder, now)
+
+    def test_art_feeds(self):
+        self.addCleanup(artfeeds.got.clear)
+        self.addCleanup(artfeeds.feeds.clear)
+        rss = """<rss xmlns:m="http://search.yahoo.com/mrss/" xmlns:c="http://purl.org/rss/1.0/modules/content/"><channel><title>Sky <b>now</b></title>
+            <image><url>https://x.example/logo.png</url></image>
+            <item><title>One</title><enclosure url="/one.jpg" type="image/jpeg"/><enclosure url="https://x.example/talk.mp3" type="audio/mpeg"/></item>
+            <item><title>Two</title><m:group><m:content url="https://x.example/s.jpg" width="300" medium="image"/><m:content url="https://x.example/two.jpg" width="1900" medium="image"/></m:group></item>
+            <item><title>Three</title><c:encoded><![CDATA[<p><img alt="" src="https://x.example/3-300.jpg" srcset="https://x.example/3-300.jpg 300w, https://x.example/3.jpg?a=1&amp;b=2 2048w"></p>]]></c:encoded></item>
+            <item><title>Home</title><enclosure url="http://127.0.0.1/home.jpg" type="image/jpeg"/></item>
+            <item><title>File</title><enclosure url="file:///etc/passwd" type="image/jpeg"/></item><item><title>Words</title></item></channel></rss>"""
+        atom = """<feed xmlns="http://www.w3.org/2005/Atom"><title>A</title><entry><title>B</title><link href="https://x.example/page"/><link rel="enclosure" type="image/png" href="b.png"/></entry></feed>"""
+        name, found = artfeeds.read(rss.encode(), "https://x.example/feed/")
+        self.assertEqual((name, [p["title"] for p in found]), ("Sky now", ["One", "Two", "Three", "Home"]))
+        self.assertEqual([p["url"] for p in found][:3], ["https://x.example/one.jpg", "https://x.example/two.jpg", "https://x.example/3.jpg?a=1&b=2"])
+        self.assertTrue(all(artfeeds.NAME.fullmatch(p["id"]) for p in found))
+        self.assertEqual([p["url"] for p in artfeeds.read(atom.encode(), "https://x.example/feed/")[1]], ["https://x.example/feed/b.png"])
+        many = "<rss><channel>" + "".join(f'<item><enclosure url="https://x.example/{n}.jpg" type="image/jpeg"/></item>' for n in range(50)) + "</channel></rss>"
+        self.assertEqual(len(artfeeds.read(many.encode(), "https://x.example/")[1]), artfeeds.NEWEST)
+        for bad in (b"", b"<html><body/></html>", b"nothing", b'<!DOCTYPE x [<!ENTITY a "b">]><rss>&a;</rss>', b'<?xml version="1.0" encoding="nope"?><rss/>'):
+            self.assertRaises(ValueError, artfeeds.read, bad, "https://x.example/")
+        started = time.monotonic()
+        for nasty in ("<img " * 40_000, "<img src=\"" * 20_000, "<img " + " src=\"" * 33_000 + ">", "<img srcset=\"" + "a" * 190_000 + "\">", "<img srcset=\"" + "," * 190_000 + "\">", "<img srcset=\"" + " " * 190_000 + "\">"):
+            list(artfeeds.in_page(nasty))
+        self.assertLess(time.monotonic() - started, 5)
+        for bad in ("http://127.0.0.1/feed", "http://192.168.1.1/feed", "http://[::1]/", "file:///etc/passwd", "feed://localhost/x", "a b", "x" * 2001):
+            self.assertRaises(ValueError, artfeeds.new_feed, bad)
+        for bad in ({}, [], {"url": 5}, {"remove": "1"}):
+            self.assertRaises(ValueError, app.change_art_feeds, self.db, bad)
+
+        s, folder, now, asked, real = tv.FIRST | {"art": True}, app.art_folder(), datetime(2026, 12, 28, 10), [], webcal.get
+
+        def get(url, limit):
+            asked.append(url)
+            if "127.0.0.1" in url:
+                return real(url, limit)
+            if "two" in url:
+                raise urllib.error.HTTPError(url, 404, "gone", {}, None)
+            return rss.encode() if "secret" in url else JPEG
+        with mock.patch.object(webcal, "get", get), mock.patch.object(tv, "failed", {}):
+            app.change_art_feeds(self.db, {"url": " feed:https://x.example/secret "})
+            self.assertRaises(ValueError, app.change_art_feeds, self.db, {"url": "https://x.example/secret"})
+            self.assertEqual(app.settings()["art_feeds"], [{"id": 1, "name": "Sky now", "ok": True, "good": 0, "bad": 0, "waiting": 4}])
+            self.assertNotIn("secret", json.dumps([app.settings(), app.calendar(self.db)]))
+            while wait := tv.fetch(s, folder, now):
+                self.assertEqual(wait, 5)
+            self.assertEqual(app.settings()["art_feeds"], [{"id": 1, "name": "Sky now", "ok": True, "good": 2, "bad": 2, "waiting": 0}])
+            count = len(asked)
+            tv.fetch(s, folder, now + timedelta(days=1))
+            self.assertEqual(len(asked), count)  # those that were no good aren't asked for again
+            shown = {on["id"] for n in range(40) for on in tv.on_show(s, folder, now + timedelta(minutes=5 * n))}
+            self.assertEqual(len(shown), 18)
+            only = {p["title"] for n in range(9) for p in tv.on_show(s | {"paintings": False, "space": False}, folder, now + timedelta(minutes=5 * n))}
+            self.assertEqual(only, {"One", "Three"})
+            # A restart, and a feed that can't be read, both keep the pictures
+            artfeeds.save(folder)
+            artfeeds.got.clear()
+            app.init()
+            artfeeds.load(folder)
+            with mock.patch.object(webcal, "get", side_effect=OSError("secret")), contextlib.redirect_stderr(io.StringIO()) as said:
+                artfeeds.refresh()
+            self.assertNotIn("secret", said.getvalue())
+            tv.fetch(s, folder, now)
+            self.assertEqual([(f["ok"], f["good"]) for f in app.settings()["art_feeds"]], [(False, 2)])
+            app.change_art_feeds(self.db, {"remove": 1})
+            tv.fetch(s, folder, now)
+            artfeeds.save(folder)
+            self.assertEqual([(f.name, f.read_text()) for f in folder.iterdir()], [("feeds.json", "{}")])
+
+    def test_measuring_pictures(self):
+        le = lambda n, count: n.to_bytes(count, "little")
+        webp = lambda sort, rest: b"RIFF\0\0\0\0WEBP" + sort + rest
+        for data, want in ((JPEG, (1920, 1080)), (b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + struct.pack(">II", 1920, 1080), (1920, 1080)),
+                           (webp(b"VP8X", bytes(8) + le(1919, 3) + le(1079, 3)), (1920, 1080)), (webp(b"VP8L", bytes(5) + le(1919 | 1079 << 14, 4)), (1920, 1080)),
+                           (webp(b"VP8 ", bytes(10) + le(1920, 2) + le(1080, 2)), (1920, 1080)), (b"GIF89a", None), (b"", None), (JPEG[:12], None), (b"\xff\xd8\xff" * 9, None)):
+            self.assertEqual(artfeeds.measure(data), want)
+        for name in ("great-wave", "saturn"):
+            self.assertTrue(artfeeds.fits((tv.ART / f"{name}.webp").read_bytes()))
+        for w, h, fits in ((1280, 720, True), (1279, 720, False), (1080, 1920, False), (2000, 2000, False), (4000, 1000, False), (9000, 6000, False)):
+            self.assertEqual(artfeeds.fits(JPEG[:-4] + struct.pack(">HH", h, w)), fits)
 
     def test_nights(self):
         new_york, first = (40.71, -74.01), datetime(2026, 12, 28, 12)
@@ -743,7 +830,7 @@ class Backups(Base):
         backup.make(app.DB, good)
         cases = [("backup", '{"every":"day","at":"03:00","keep":0}'), ("backup", "[1]"), ("backup", '{"at":"x"}'), ("vacation", '{"from":"2020-01-01","until":5}'),
                  ("home", b"\xff"), ("clock", "13"), ("zone", "Nowhere"), ("finder", "http://127.0.0.1:1/cgi?reboot=1&"), ("router", "file:///etc"), ("finder", "http://[x"), ("router", "google"),
-                 ("whose", "[]"), ("last_id", "x"), ("hide_all_day", "no"), ("pookie", '{"on":true}'), ("tv", '{"night":"sun"}'), ("webcals", "{"), ("webcals", "[1]"), ("webcals", '[{"id":"<b>","url":"https://x.example","name":"x"}]'),
+                 ("whose", "[]"), ("last_id", "x"), ("hide_all_day", "no"), ("pookie", '{"on":true}'), ("tv", '{"night":"sun"}'), ("artfeeds", '[{"id":1,"url":"file:///x","name":"x"}]'), ("artfeeds", '[{"id":1,"url":"https://x.example"}]'), ("webcals", "{"), ("webcals", "[1]"), ("webcals", '[{"id":"<b>","url":"https://x.example","name":"x"}]'),
                  ("webcals", '[{"id":1,"url":"http:///x","name":"x"}]'), ("webcals", '[{"id":1,"url":"file:///x","name":"x"}]')]
         for name, value in cases:
             bad.unlink(missing_ok=True)
@@ -2055,7 +2142,7 @@ class SignIn(Base):
         body = tv.FIRST | {"art": True, "space": False}
         self.assertEqual([d("POST", "/api/tv", body)[0] for d in (self.device(), tv_set, owner)], [401, 403, 200])
         art = tv_set("GET", "/api/calendar")[1]["tv"]["art"]
-        self.assertEqual((art["on"], len(art["pictures"])), (True, 8))
+        self.assertEqual((art["on"], len(art["pictures"])), (True, 24))
         # The answer isn't JSON, so ask for it by hand.
         self.assertEqual([self.device()("GET", "/api/art/great-wave")[0], tv_set("GET", "/api/art/../board")[0], tv_set("GET", "/api/art/")[0]], [401, 404, 404])
 

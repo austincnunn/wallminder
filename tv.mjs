@@ -24,7 +24,7 @@ export function press(tv,me,now,ok){
   return ok&&tv.art.on&&tv.art.pictures.length?{board:false,until:0,again:during(tv.wake,now)}:stay;
 }
 
-// A new picture each hour, the same one on every TV.
+// The same picture on every TV. The board changes the one for this hour whenever a new picture is due, so take it from the newest answer.
 export const picture=({pictures},now)=>pictures[Math.floor(now/36e5)%pictures.length];
 
 // Where things are this minute, so that nothing stays in one place: how far to move, in 960ths of the screen's width, and the place of the

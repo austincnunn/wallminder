@@ -96,8 +96,8 @@ dialog::backdrop{background:light-dark(color-mix(in srgb,var(--on) 70%,transpare
 dialog h2{font-size:24px;margin:0 18px 12px}
 dialog form>*{flex:1 1 100%}
 dialog label{font-weight:600}dialog p{margin:0 0 10px;font-size:14px;color:var(--dim)}
-#webcals input:not([type=checkbox]),.more select,#routing input,[data-tab=backups] :is(select,input),[data-step="1"] input,[data-step="2"] select,[data-step="3"]>input{width:100%;margin:8px 0}
-:is(#links,#accounts) li{flex-wrap:wrap;gap:0 12px;padding:6px 0;overflow-wrap:anywhere}:is(#links,#accounts) small{display:block}:is(#links,#accounts) span{flex:1}#links input{appearance:auto;border-radius:0}
+#webcals input:not([type=checkbox]),#feed,.more select,#routing input,[data-tab=backups] :is(select,input),[data-step="1"] input,[data-step="2"] select,[data-step="3"]>input{width:100%;margin:8px 0}
+:is(#links,#accounts,#artfeeds) li{flex-wrap:wrap;gap:0 12px;padding:6px 0;overflow-wrap:anywhere}:is(#links,#accounts,#artfeeds) small{display:block}:is(#links,#accounts,#artfeeds) span{flex:1}#links input{appearance:auto;border-radius:0}
 :is(#links,#accounts) select{flex:0 1 190px}#accounts .cal{flex:1 1 100%;display:flex;align-items:center;gap:12px;padding:4px 0 4px 16px;font-weight:400}
 .more summary{font-weight:600;min-height:44px;padding:8px 0;cursor:pointer}.more>:is(select,input),#routing>*{width:100%}.more details{padding-left:18px}.more ol{margin:0 0 10px;padding-left:22px}.more ol li{display:list-item;padding:2px 0;font-size:15px}
 #lmsg,#smsg{color:var(--ink);font-weight:600;font-size:16px;overflow-wrap:anywhere}#smsg:empty,#lmsg:empty{display:none}
@@ -315,13 +315,19 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
   <p>Sundown and sunup are those of your home address, or else of the biggest city in your time zone. A dark screen only shows a dim clock, in a new place each minute. The board comes back an hour before you have to leave for something. Any button on the remote brings it back for 5 minutes.</p>
   <h4>Art</h4>
   <label class="gone"><input type="checkbox" id="tvart"> Show art instead of the board</label>
-  <p>Any button on the remote brings the board back, and the OK button on the board goes back to art. The board also comes back an hour before you have to leave for something. The picture changes each hour.</p>
+  <p>Any button on the remote brings the board back, and the OK button on the board goes back to art. The board also comes back an hour before you have to leave for something.</p>
+  <label for="tvevery">Change the picture</label><select id="tvevery"><option value="5">Every 5 minutes</option><option value="10">Every 10 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every hour</option></select>
   <label class="gone"><input type="checkbox" id="tvpaintings"> Paintings</label>
   <label class="gone"><input type="checkbox" id="tvspace"> Space</label>
   <label class="gone"><input type="checkbox" id="tvmore"> Download new pictures</label>
-  <p>Without this, the same 16 pictures come back. With it, the board downloads others from the Cleveland Museum of Art and NASA, about six a day, and deletes the old ones.</p>
+  <p>Without this, the same 16 pictures come back. With it, the board downloads 233 others from the Cleveland Museum of Art and NASA, once. They take up to 550 MB.</p>
   <div class="acts"><button class="btn main" type="button" id="tvsave">Save</button></div>
-  <p id="tvmsg" role="status"></p></section>
+  <p id="tvmsg" role="status"></p>
+  <h4>Pictures from RSS feeds</h4><ul id="artfeeds"></ul>
+  <p>The board adds the newest 20 pictures of each feed to the art. They must be at least 1,280 pixels wide, and wider than they are tall. Nobody checks these pictures first.</p>
+  <label for="feed">Link to a feed</label><input id="feed" type="url" maxlength="2000" autocapitalize="off" placeholder="https://pictures.example.com/rss">
+  <div class="acts"><button class="btn" type="button" id="addfeed">Add feed</button></div>
+  <p id="feedmsg" role="status"></p></section>
   <section data-tab="devices"><h3>Devices and sign-in</h3>
   <ul id="devices"></ul>
   <label for="dpass">Your password, to add a phone or computer, or remove a device</label><input id="dpass" type="password" autocomplete="current-password" maxlength="1000">
@@ -584,10 +590,25 @@ const tvTimes=()=>{const n=$('tvnight').value;$('tvfroml').hidden=n!=='set'&&n!=
 $('tvnight').onchange=tvTimes;
 const showTv=()=>{
   const s=cal.tv?.settings;$('tvmsg').textContent='';
-  if(s){$('tvnight').value=s.night;$('tvfrom').value=s.from;$('tvto').value=s.to;for(const k of ['art','paintings','space','more'])$('tv'+k).checked=s[k];tvTimes()}
+  if(s){$('tvnight').value=s.night;$('tvfrom').value=s.from;$('tvto').value=s.to;$('tvevery').value=s.every;for(const k of ['art','paintings','space','more'])$('tv'+k).checked=s[k];tvTimes()}
 };
+const showFeeds=s=>{
+  const on=cal.tv&&(cal.tv.settings.art||cal.tv.settings.night==='art'), pics=n=>n===1?'1 picture':`${n} pictures`;
+  const says=f=>[f.good&&`${pics(f.good)} on the TV.`,f.waiting&&(on?`${pics(f.waiting)} still to come.`:'Its pictures come once a TV shows art.'),
+    f.bad&&(f.good||f.waiting?`${pics(f.bad)} left out, because they don't fit a TV.`:"None of its pictures fit a TV."),!f.ok&&"The feed couldn't be read last time."].filter(Boolean).join(' ');
+  $('artfeeds').innerHTML=s.art_feeds.map(f=>`<li><span>${esc(f.name)}<small>${says(f)}</small></span><button type="button" id="f${+f.id}" aria-label="Remove ${esc(f.name)}">Remove</button></li>`).join('');
+};
+async function feeds(body,said){
+  $('addfeed').disabled=true;$('feedmsg').textContent='Checking';
+  const s=await ask('/api/tv/feeds',body,'POST',90000);
+  $('addfeed').disabled=false;$('feedmsg').textContent=s.error??said;
+  if(!s.error)showFeeds(s);
+  return !s.error;
+}
+$('addfeed').onclick=async()=>{if($('feed').value.trim()&&await feeds({url:$('feed').value},'Added. The board gets its pictures one by one.'))$('feed').value=''};
+$('artfeeds').onclick=e=>{if(e.target.tagName==='BUTTON'&&confirm(`${e.target.getAttribute('aria-label')}? Its pictures leave the TVs.`))feeds({remove:+e.target.id.slice(1)},'Removed')};
 $('tvsave').onclick=async()=>{
-  const s=await ask('/api/tv',{night:$('tvnight').value,from:$('tvfrom').value,to:$('tvto').value,art:$('tvart').checked,paintings:$('tvpaintings').checked,space:$('tvspace').checked,more:$('tvmore').checked});
+  const s=await ask('/api/tv',{night:$('tvnight').value,from:$('tvfrom').value,to:$('tvto').value,art:$('tvart').checked,paintings:$('tvpaintings').checked,space:$('tvspace').checked,more:$('tvmore').checked,every:+$('tvevery').value});
   if(!s.error){cal.tv=s.tv;showTv()}
   const [from]=s.tv?.dim[0]??s.tv?.night[0]??[], [,to]=s.tv?.night[0]??[];
   $('tvmsg').textContent=s.error??'Saved.'+(from?` Tonight is from ${at(from)} to ${at(to)}.`:'');
@@ -629,7 +650,7 @@ async function settings(body){
     const r=await fetch('/api/settings',{method:body?'POST':'GET',headers:body&&{'Content-Type':'application/json'},body:body&&JSON.stringify(body),signal:AbortSignal.timeout(60000)});
     const s=await r.json();
     if(!r.ok){$('smsg').textContent=s.error;return false}
-    showCalendars(s);showMaps(s);$('clk').value=s.clock;showZones(s.zone);$('version').textContent=`Wallminder ${s.version}.`;
+    showCalendars(s);showFeeds(s);showMaps(s);$('clk').value=s.clock;showZones(s.zone);$('version').textContent=`Wallminder ${s.version}.`;
     $('home').value=s.home;$('gkey').value='';
     $('gkey').placeholder=s.google_key?'Saved. Paste a new one to replace it':'Paste your key';
     $('nokey').hidden=!s.google_key;$('smsg').textContent=body?s.found?`Saved. Your home was found as ${s.found}. If that's wrong, correct the address and save again.`:'Saved':'';
@@ -871,9 +892,9 @@ $('settingsform').onsubmit=async e=>{
 $('nokey').onclick=()=>settings({google_key:''});
 
 // Signing in. A TV only gets the box for a code, since that is all it needs.
-const ask=async(url,body,method=body?'POST':'GET')=>{
+const ask=async(url,body,method=body?'POST':'GET',wait=20000)=>{
   try{
-    const r=await fetch(url,{method,headers:body&&{'Content-Type':'application/json'},body:body&&JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+    const r=await fetch(url,{method,headers:body&&{'Content-Type':'application/json'},body:body&&JSON.stringify(body),signal:AbortSignal.timeout(wait)});
     const s=await r.json();
     if(r.status===401)door();
     return r.ok?s:{error:s.error};

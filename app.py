@@ -35,6 +35,7 @@ import uvicorn
 from uvicorn.protocols.http.h11_impl import H11Protocol
 
 import alerts
+import artfeeds
 import auth
 import backup
 import caldav
@@ -149,6 +150,7 @@ def load_settings(db):
     CLOCK = saved.get("clock") or "12"
     use_zone(saved.get("zone") or SERVER_ZONE)
     webcal.feeds[:] = json.loads(saved.get("webcals", "[]"))
+    artfeeds.feeds[:] = json.loads(saved.get("artfeeds", "[]"))
     caldav.accounts[:] = caldav.from_env() + json.loads(saved.get("accounts", "[]"))
     caldav.whose = json.loads(saved.get("whose", "{}"))
     caldav.combine()
@@ -166,7 +168,8 @@ def use_zone(name):
 def settings():
     return {"home": maps.HOME, "google_key": bool(maps.GOOGLE_KEY),  # the key itself never leaves the server
             "finder": maps.FINDER, "router": maps.ROUTER, "clock": CLOCK,
-            "zone": os.environ.get("TZ") or "", "version": VERSION, "calendars": webcal.listing(), "accounts": caldav.listing()}
+            "zone": os.environ.get("TZ") or "", "version": VERSION, "calendars": webcal.listing(), "accounts": caldav.listing(),
+            "art_feeds": artfeeds.listing(art_folder())}
 
 
 def hold(db, me=None):
@@ -435,6 +438,27 @@ def art_folder():
     return Path(DB).parent / "art"
 
 
+def change_art_feeds(db, body, me=None):
+    """Add a feed with pictures for the wall TVs by its link, or remove one."""
+    if not isinstance(body, dict) or not (isinstance(body.get("url"), str) or type(body.get("remove")) is int):
+        raise ValueError("Expected a link")
+    new = artfeeds.new_feed(body["url"]) if isinstance(body.get("url"), str) else None
+    hold(db, me)
+    feeds = auth.saved(db, "artfeeds", "[]")
+    if new:
+        if any(f["url"] == new["url"] for f in feeds):
+            raise ValueError("That feed is already here")
+        if len(feeds) >= artfeeds.MOST:
+            raise ValueError("That's the most feeds the board can hold")
+        feeds.append({"id": new_id(db, [f["id"] for f in feeds])} | new)
+    else:
+        feeds = [f for f in feeds if f["id"] != body["remove"]]
+    auth.put(db, "artfeeds", json.dumps(feeds))
+    db.commit()
+    load_settings(db)
+    art_wake.set()
+
+
 def set_tv(db, body):
     if not tv.good(body):
         raise ValueError("Choose when the TV goes dark, with two different times, and which pictures it may show")
@@ -660,17 +684,23 @@ def keep_backups():
 
 
 def keep_art():
-    """New pictures for the wall TVs, one a minute until all are here."""
+    """New pictures for the wall TVs, one at a time until all are here."""
+    artfeeds.load(art_folder())
+    read = None
     while True:
-        busy = failed = False
+        wait = 300
         try:
             with closing(connect()) as db:
                 s = wall_tv(db)
-            busy = tv.fetch(s, art_folder(), datetime.now())
+            if (s["art"] or s["night"] == "art") and (read is None or time.monotonic() - read > 7200 or any(f["url"] not in artfeeds.got for f in artfeeds.feeds)):
+                artfeeds.refresh()
+                read = time.monotonic()
+            artfeeds.save(art_folder())
+            wait = tv.fetch(s, art_folder(), datetime.now()) or 300
         except Exception as e:  # the pictures that are here stay, and the next round may work
-            failed = True
+            wait = 1800
             print("Downloading a picture failed:", type(e).__name__, e, file=sys.stderr, flush=True)
-        art_wake.wait(1800 if failed else 60 if busy else 300)
+        art_wake.wait(wait)
         art_wake.clear()
 
 
@@ -742,13 +772,15 @@ def good_setting(name, value):
     if name == "webcals":
         return len(value) <= 100 and all(texts(f, "url", "name") and like_link(f["url"])
                                         and all(isinstance(f.get(k, True), bool) for k in ("travel", "mine")) for f in value) and ids(value)
+    if name == "artfeeds":
+        return len(value) <= 100 and all(texts(f, "url", "name") and like_link(f["url"]) for f in value) and ids(value)
     if name == "accounts":  # caldav.py checks where a password goes before each question
         return len(value) <= 100 and all(texts(a, "url", "home", "user", "password") and like_link(a["url"]) for a in value) and ids(value)
     if name == "whose":
         return isinstance(value, dict) and len(value) <= 1000 and all(isinstance(v, bool) for v in value.values())
 
 
-KNOWN = {"home", "google_key", "finder", "router", "clock", "zone", "hide_all_day", "last_id", "vacation", "backup", "webcals", "accounts", "whose", "pookie", "tv"}
+KNOWN = {"home", "google_key", "finder", "router", "clock", "zone", "hide_all_day", "last_id", "vacation", "backup", "webcals", "accounts", "whose", "pookie", "tv", "artfeeds"}
 
 
 def like_link(url):
@@ -820,7 +852,7 @@ def restore(db, source, held):
     maps.guesses.clear()
     maps.failed.clear()
     wake.set()
-    addresses = [maps.FINDER, maps.ROUTER] + [a["url"] for a in caldav.accounts] + [f["url"] for f in webcal.feeds]
+    addresses = [maps.FINDER, maps.ROUTER] + [a["url"] for a in caldav.accounts] + [f["url"] for f in webcal.feeds + artfeeds.feeds]
     return {"servers": sorted({urlsplit(a).hostname or a for a in addresses if "://" in a}), "left_out": left_out}
 
 
@@ -870,7 +902,7 @@ class Handler:
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.answer = status, [
             ("Content-Type", kind), ("Content-Length", str(len(data))),
-            ("Cache-Control", "private, max-age=2592000" if kind in ("image/webp", "image/jpeg") else "max-age=604800" if kind == "font/woff2" else "no-store"),
+            ("Cache-Control", "private, max-age=2592000" if kind.startswith("image/") and self.path.startswith("/api/art/") else "max-age=604800" if kind == "font/woff2" else "no-store"),
             ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
             ("X-Robots-Tag", "noindex"),  # search engines leave it out
             ("Connection", "close"),  # one question each, so nobody can hide a second one in the first
@@ -931,9 +963,11 @@ class Handler:
     def art(self, name):
         if name in {p["id"] for p in tv.pictures()}:
             return self.reply(200, (tv.ART / f"{name}.webp").read_bytes(), "image/webp")
-        if name in {p["id"] for p in tv.more()}:
+        if artfeeds.NAME.fullmatch(name) or name in {p["id"] for p in tv.more()}:
             with suppress(FileNotFoundError):
-                return self.reply(200, (art_folder() / name).read_bytes(), "image/jpeg")
+                data = (art_folder() / name).read_bytes()
+                if data:
+                    return self.reply(200, data, artfeeds.kind(data))
         self.reply(404, {"error": "Not found"})
 
     def door(self, db, me, path, query):
@@ -1063,15 +1097,16 @@ class Handler:
             result = change_alerts(db, self.path, self.body(), me)
             db.commit()
             return self.reply(200, result)
-        cal = {("GET", "/api/calendar"), ("POST", "/api/travel"), ("POST", "/api/vacation"), ("POST", "/api/all-day"), ("POST", "/api/pookie"), ("POST", "/api/tv"), ("POST", "/api/refresh"), ("POST", "/api/calendars"), ("POST", "/api/accounts"), ("GET", "/api/settings"), ("POST", "/api/settings")}
+        cal = {("GET", "/api/calendar"), ("POST", "/api/travel"), ("POST", "/api/vacation"), ("POST", "/api/all-day"), ("POST", "/api/pookie"), ("POST", "/api/tv"), ("POST", "/api/tv/feeds"), ("POST", "/api/refresh"), ("POST", "/api/calendars"), ("POST", "/api/accounts"), ("GET", "/api/settings"), ("POST", "/api/settings")}
         m = re.fullmatch(r"/api/items(?:/(\d{1,18}))?", self.path)
         action = (self.command, bool(m and m[1]))
         if (self.command, self.path) not in cal and (not m or action not in {("GET", False), ("POST", False), ("PATCH", True), ("DELETE", True)}):
             return self.reply(404, {"error": "Not found"})
         finish_vacation(db)
         db.commit()  # change() starts its own
-        if self.path in ("/api/calendars", "/api/accounts"):
-            (change_calendars if self.path == "/api/calendars" else change_accounts)(db, self.body(), me)
+        slow = {"/api/calendars": change_calendars, "/api/accounts": change_accounts, "/api/tv/feeds": change_art_feeds}
+        if self.path in slow:
+            slow[self.path](db, self.body(), me)
             result = settings()
         elif self.path == "/api/settings":
             found = save_settings(db, self.body(), me) if self.command == "POST" else ""

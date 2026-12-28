@@ -97,21 +97,39 @@ If it does not know a city, night is from 8 pm to 7 am.
 3. Select "Paintings", "Space" or both.
 4. Click "Save".
 
-**Result:** The TV shows a picture, and a different one each hour. There are 16 pictures, and they are part of Wallminder.
+**Result:** The TV shows a picture, and a different one every 5 minutes. To use another time, change "Change the picture". There are 16 pictures, and they are part of Wallminder.
 
 - To see the board, push a button on the remote. The board stays.
 - To see the art again, push the OK button. On a computer, push Enter or click.
 
 The board also comes back 60 minutes before you must leave for one of your own events. When the event starts, the art comes back.
 
-To get new pictures, select "Download new pictures" and click "Save". The board then downloads pictures from the Cleveland Museum of Art and NASA:
+To get more pictures, select "Download new pictures" and click "Save". The board then downloads 233 pictures from the Cleveland Museum of Art and NASA:
 
-- At first, it gets one picture each minute, until it has approximately 24.
-- After that, it gets approximately 6 new pictures each day, and deletes the same number.
-- The pictures use approximately 60 MB. A backup does not contain them.
-- If a download fails, the TV shows one of the 16 pictures.
+- It gets one picture each minute, thus all of them take approximately 4 hours.
+- It downloads each picture only one time. If you clear "Download new pictures", the board deletes them.
+- The pictures use a maximum of 550 MB. A backup does not contain them.
+- The board stops the downloads when the disk has less than 2 GB free.
+- Until a picture is there, the TV shows one of the 16 pictures.
 
-All pictures come from a list of 233 that is part of Wallminder, thus no other pictures can show. [Credits](../CREDITS.md#pictures-for-a-wall-tv) tells you where they are from.
+These pictures come from a list that is part of Wallminder. [Credits](../CREDITS.md#pictures-for-a-wall-tv) tells you where they are from.
+
+### Add pictures from RSS feeds
+
+An RSS feed is a list of the newest posts of a website. Many websites with photos or art have one.
+
+1. Find the link to the feed. It frequently has the name "RSS" or "Atom". For example, NASA has `https://www.nasa.gov/feeds/iotd-feed/`.
+2. In "Wall TV", put the link in "Link to a feed".
+3. Click "Add feed".
+
+**Result:** The list shows the feed, and how many of its pictures are on the TV.
+
+- The board adds the newest 20 pictures of each feed. It looks for new ones every 2 hours, and deletes those that are not in the feed.
+- A picture must be a minimum of 1,280 pixels wide, and wider than it is tall. The board ignores other pictures, and files of more than 10 MB.
+- The board accepts JPEG, PNG and WebP pictures.
+- To see only the pictures of your feeds, clear "Paintings" and "Space".
+
+**Caution:** No person examines the pictures of a feed before they show on your TV. Add only feeds that you trust. The pictures can have a copyright, thus read the rules of the website.
 
 ## Remove a device
 

@@ -86,7 +86,8 @@ GitHub does both by itself, with the files in `.github/workflows/`:
 | `requirements.txt` | The exact versions of the packages |
 | `backup.py` | Copies before updates, backups on a schedule, and restoring them |
 | `caldav.py` | Reads calendar accounts over CalDAV. Never writes to them |
-| `webcal.py` | Reads calendar links (.ics) |
+| `webcal.py` | Reads calendar links (.ics). Its `get` is the only way to open a link that someone typed in, or that came from a feed |
+| `artfeeds.py` | Reads RSS and Atom feeds with pictures for the wall TVs |
 | `ics.py` | Reads calendar text and works out repeating events |
 | `zones.py` | Outlook's names for time zones |
 | `maps.py` | Drive times, and Google traffic shortly before leaving |

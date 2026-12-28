@@ -2,32 +2,40 @@
 
 Pictures left on a screen for too long can burn into it, so the TVs also move the board a little every minute.
 """
+import http.client
 import json
 import math
 import re
-import urllib.request
+import shutil
+import urllib.error
 import zlib
 from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 from zoneinfo import TZPATH
 
 import alerts
+import artfeeds
 import net
+import webcal
 
 ART = Path(__file__).parent / "art"
-FIRST = {"night": "off", "from": "22:00", "to": "07:00", "art": False, "paintings": True, "space": True, "more": False}
+FIRST = {"night": "off", "from": "22:00", "to": "07:00", "art": False, "paintings": True, "space": True, "more": False, "every": 5}
 NIGHTS = ("off", "sun", "set", "art")  # "sun": sundown to sunup. "set": from and to. "art": dimmed art from sundown to `from`, then dark to sunup
 WAKE = 60  # minutes before leaving for something, when the board comes back by itself
 AHEAD = 7  # days, so that a TV can go on without the board
 failed = {}  # pictures that couldn't be downloaded, and when
-KEEP, EVERY = 24, 4  # with new pictures: this many at a time, and one of them makes room for another after this many hours
+showing = {}  # what the TVs show now
+EVERY = (5, 10, 15, 30, 60)  # minutes for each picture
+ROOM = 2_000_000_000  # bytes that downloaded pictures leave free on the disk, for the board itself
 
 
 def good(s):
     clock = lambda t: isinstance(t, str) and re.fullmatch("([01][0-9]|2[0-3]):[0-5][0-9]", t)
-    return (isinstance(s, dict) and s.keys() | {"more"} == FIRST.keys() and s["night"] in NIGHTS and all(clock(s[k]) for k in ("from", "to"))
-            and (s["night"] != "set" or s["from"] != s["to"]) and all(isinstance(s.get(k, False), bool) for k in ("art", "paintings", "space", "more")))
+    return (isinstance(s, dict) and s.keys() | {"more", "every"} == FIRST.keys() and s["night"] in NIGHTS and all(clock(s[k]) for k in ("from", "to"))
+            and (s["night"] != "set" or s["from"] != s["to"]) and all(isinstance(s.get(k, False), bool) for k in ("art", "paintings", "space", "more"))
+            and type(s.get("every", 5)) is int and s.get("every", 5) in EVERY)
 
 
 @lru_cache(1)
@@ -41,48 +49,71 @@ def more():
     return json.loads((ART / "more.json").read_text())
 
 
-def turn(s, now):
-    """The pictures for each hour of the day. A TV takes the one at hours since 1970 % KEEP."""
-    chosen = sorted((p for p in pictures() + more() if s[p["set"]]), key=lambda p: zlib.crc32(p["id"].encode()))  # a mix that stays the same
-    step = int(now.timestamp() // 3600 // EVERY)
-    return [chosen[(step - (step - n) % KEEP) % len(chosen)] for n in range(KEEP)] if chosen else []
+def wanted(s):
+    return artfeeds.pictures() + [p for p in more() if s["more"] and s[p["set"]]]
+
+
+def rotation(s):
+    """All pictures in the order that TVs show them, so every TV shows the same one."""
+    extra, chosen = wanted(s), [p for p in pictures() if s[p["set"]]]
+    return sorted(chosen + extra, key=lambda p: zlib.crc32(p["id"].encode())) if extra else chosen
 
 
 def on_show(s, folder, now):
-    here = [p for p in pictures() if s[p["set"]]]
-    if not s["more"]:
-        return here
-    return [p if "url" not in p or (folder / p["id"]).is_file() else here[n % len(here)] for n, p in enumerate(turn(s, now))]
+    """A TV takes the picture at hours since 1970 % 24, and asks for this list all the time. So the place for this hour holds the picture for right now,
+    and the next ones hold what comes at the start of their hour. That way the time between pictures can change without a new app."""
+    every = rotation(s)
+    ready = {p["id"] for p in every if "url" not in p or artfeeds.size(folder / p["id"])}
+    stand_in = [p for p in every if "url" not in p] or [p for p in every if p["id"] in ready]
+    if not stand_in:
+        return []
+    hour, list_ = int(now.timestamp() // 3600), [None] * 24
+    for n in range(hour, hour + 24):
+        step = int(max(now.timestamp(), n * 3600) // 60 // s["every"])
+        p = every[step % len(every)]
+        list_[n % 24] = p if p["id"] in ready else stand_in[step % len(stand_in)]
+    step = int(now.timestamp() // 60 // s["every"])
+    if showing.get("step") == step and showing["s"] == s and showing["p"]["id"] in ready:
+        list_[hour % 24] = showing["p"]  # a new picture in a feed moves all others, but not the one on the screen
+    showing.update(step=step, s=s, p=list_[hour % 24])
+    return list_
 
 
 def fetch(s, folder, now):
-    """Downloads the next picture that is missing, and deletes those that had their turn. True if there may be more to do."""
-    wanted = {p["id"]: p for p in turn(s, now) + turn(s, now + timedelta(hours=1)) if "url" in p} if s["more"] and (s["art"] or s["night"] == "art") else {}
-    for p in more():
-        if p["id"] not in wanted:
-            (folder / p["id"]).unlink(missing_ok=True)
-    missing = [p for p in wanted.values() if not (folder / p["id"]).is_file() and now - failed.get(p["id"], datetime.min) > timedelta(hours=6)]
-    if not missing:
-        return False
-    hour = int(now.timestamp() // 3600)
-    order = [p["id"] for p in turn(s, now)]
-    p = min(missing, key=lambda p: (order.index(p["id"]) - hour) % KEEP if p["id"] in order else 0)
-    failed[p["id"]] = now
-    picture = net.within(90, "art", download, p["url"])
-    del failed[p["id"]]
+    """Downloads the next picture that is missing, and deletes those that were turned off. Seconds until the next one, or 0 if all are here."""
+    names = {p["id"] for p in wanted(s)}
+    known = {p["id"] for p in more()}
+    for file in folder.iterdir() if folder.is_dir() else ():
+        if file.name not in names and (file.name in known or artfeeds.NAME.fullmatch(file.name)):
+            file.unlink()
+    if not (s["art"] or s["night"] == "art"):
+        return 0
+    every, step = rotation(s), int(now.timestamp() // 60 // s["every"])
+    order = [every[(step + 1 + n) % len(every)] for n in range(len(every))]  # the one for right now comes last, so that it doesn't change halfway
+    order.sort(key=lambda p: p["id"] in known)  # feeds are few, and someone may be waiting to see them
+    p = next((p for p in order if "url" in p and artfeeds.size(folder / p["id"]) is None
+              and now - failed.get(p["id"], datetime.min) > timedelta(hours=6)), None)
+    if not p:
+        return 0
     folder.mkdir(exist_ok=True)
-    part = folder / "part"
-    part.write_bytes(picture)
-    part.replace(folder / p["id"])
-    return True
-
-
-def download(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "wallminder/1.0"}), timeout=20) as r:
-        picture = net.receive(r, 10_000_000)
-    if not picture.startswith(b"\xff\xd8\xff"):
-        raise ValueError("not a picture")
-    return picture
+    if shutil.disk_usage(folder).free < ROOM:
+        raise OSError("too little room on the disk")
+    failed[p["id"]] = now
+    try:
+        picture = net.within(90, urlsplit(p["url"]).hostname, webcal.get, p["url"], 10_000_000)
+        if not artfeeds.fits(picture):
+            raise ValueError("not a picture for a TV")
+    except (OSError, ValueError, http.client.HTTPException) as e:
+        if p["id"] in known:
+            raise
+        gone = isinstance(e, urllib.error.HTTPError) and e.code in (401, 403, 404, 410)
+        if not gone and not isinstance(e, ValueError):
+            return 60
+        picture = b""  # an empty file, so that the board doesn't try this one again
+    (folder / "part").write_bytes(picture)
+    (folder / "part").replace(folder / p["id"])
+    del failed[p["id"]]
+    return 60 if p["id"] in known else 5
 
 
 def shown(s, place, events, cushion, now, folder=ART):

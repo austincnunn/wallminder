@@ -68,12 +68,16 @@ class Redirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def download(url):
+def get(url, limit):
+    """The bytes of any link on the public web."""
     check_public(url)
     req = urllib.request.Request(url, headers={"User-Agent": "wallminder/1.0 (personal home dashboard)"})
     with urllib.request.build_opener(Redirects, PlainHandler, SecureHandler).open(req, timeout=20) as r:
-        data = net.receive(r, LIMIT)
-    text = data.decode("utf-8-sig", "replace")
+        return net.receive(r, limit)
+
+
+def download(url):
+    text = get(url, LIMIT).decode("utf-8-sig", "replace")
     if "BEGIN:VCALENDAR" not in text[:1000]:
         raise ValueError("That link isn't a calendar. Look for one that ends in .ics or is called iCal.")
     return text
