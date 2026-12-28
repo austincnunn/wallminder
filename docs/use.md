@@ -1,0 +1,88 @@
+# Use the board
+
+![A Wallminder board with made-up chores and events](board.png)
+
+## Parts of the board
+
+- **The top** shows the time, the date and a bar for the day. The bar goes from 6 in the morning to midnight. The dark blocks on it are your appointments.
+- **"Next on the calendar"** shows your next appointment and the time to leave. See [Know when to leave](leave.md).
+- **"One thing to do now"** shows one chore. You do not have to think about the full list.
+- **The lists** show all your chores: "Today", "This week" and "This month".
+
+All devices show the same chores. A change shows on the other devices in approximately 10 seconds.
+
+## Add a chore
+
+1. Type the chore in the box "Add it before you forget it".
+2. Select how often the chore occurs.
+3. Select a part of the day, or keep "Anytime".
+4. Click "Add".
+
+| How often | What occurs |
+| --- | --- |
+| "Just once" | The chore stays on the board until you do it. It goes away the next day. |
+| "Every day" | The chore comes back each day. |
+| "Certain days" | The chore comes back on the days that you select. |
+| "Any day, every week" | You can do the chore on any day. It comes back on Monday. |
+| "Every month" | You can do the chore on any day. It comes back on the first day of the month. |
+
+A new day starts at 4 in the morning. Thus, a chore that you do after midnight counts for the evening before.
+
+### Parts of the day
+
+| Part | Starts at |
+| --- | --- |
+| "Morning" | 8 am |
+| "Afternoon" | 12 noon |
+| "Evening" | 5 pm |
+| "Night" | 8 pm |
+
+Before that time, the chore is on the list, but it is not the one thing to do now.
+
+### Missed chores
+
+A chore for certain days stays on the board if you miss it. The board shows, for example, "Since Tuesday". If you do not want this, select "Auto-dismiss if missed". Then the chore goes away the
+next day.
+
+## Do a chore
+
+Click "Done", or click the circle adjacent to the chore. If this was an error, click the circle again.
+
+"Show another" shows a different chore. It does not change the first chore.
+
+## Move a chore to tomorrow
+
+Click "Later". The chore comes back the next day. The days on which it repeats do not change.
+
+To get the chore back today, click "Undo" in the list.
+
+## Change or delete a chore
+
+1. In the list, click "Edit".
+2. Make the change and click "Save". To delete the chore, click "Delete".
+
+You cannot get a deleted chore back, but you can [restore a backup](backup.md#restore-a-backup).
+
+## Vacation mode
+
+Vacation mode stops the chores on all devices. Appointments and leave times continue.
+
+1. Click "Vacation mode" at the bottom of the board.
+2. Select the date on which the chores come back. This is optional.
+3. Click "Turn on".
+
+To stop it, click "I'm back".
+
+## Pookie Mode
+
+Pookie Mode helps you if you move the same chore again and again. The full screen becomes red, and a sad bear speaks to you.
+
+![A red screen with a sad bear and the text "Pookie will be disappointed in you if you skip this again"](pookie.png)
+
+1. Open Settings, then "Pookie Mode".
+2. Select "Turn on Pookie Mode".
+3. Write the text that you want.
+4. Select when the screen shows. The usual value is the third "Later" in a row.
+5. Click "Show me" to see the screen. Then click "Save".
+
+You can always skip the chore. "Undo" removes one skip from the count. "Done" sets the count to zero.

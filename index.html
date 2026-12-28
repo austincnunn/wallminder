@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wallminder</title>
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><circle cx='5' cy='5' r='5' fill='%23f4431f'/></svg>">
+<style>
+@font-face{font-family:Figtree;font-weight:400 600;font-display:swap;src:url(/fonts/figtree-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Figtree;font-weight:400 600;font-display:swap;src:url(/fonts/figtree-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Gabarito;font-weight:700 800;font-display:swap;src:url(/fonts/gabarito-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Gabarito;font-weight:700 800;font-display:swap;src:url(/fonts/gabarito-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{color-scheme:light dark;
+--bg:light-dark(#ffcfc0,#2a1030);--ink:light-dark(#2a1030,#ffe6dc);--card:light-dark(#fff,#3d1c45);
+--track:light-dark(#f0a48e,#643569);--sun:light-dark(#f4431f,#ff7a52);--on:light-dark(#2a1030,#2a1030);
+--dim:color-mix(in srgb,var(--ink) 74%,transparent)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif}
+main{max-width:1240px;margin:auto;padding:24px max(16px,3vw) 40px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+h1,h2,h3{font-family:Gabarito,Figtree,sans-serif;margin:0;line-height:1.05}
+h1{font-size:72px;font-weight:800}
+header p{margin:4px 0 0;font-size:18px}
+
+#day{position:relative;height:104px}
+#sun{position:absolute;width:58px;height:58px;border-radius:50%;background:var(--sun);transform:translate(-50%,50%)}
+#track{position:absolute;inset:60px 0 auto;height:24px;border-radius:12px;background:var(--track);overflow:hidden}
+#past{height:100%;background:color-mix(in srgb,var(--ink) 28%,var(--track))}
+#hours{position:absolute;inset:88px 0 auto;display:flex;justify-content:space-between;font-size:14px}
+
+#day i{position:absolute;top:60px;height:24px;border-radius:6px;background:var(--ink)}
+.top{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:20px 0 12px}
+.top section{background:var(--card);border-radius:20px;padding:20px}
+.top h2{font:600 16px Figtree,sans-serif;color:var(--dim)}
+.top h3{font-size:34px;font-weight:700;margin:4px 0 3px;overflow-wrap:anywhere}
+.top p{margin:0}
+#count{display:inline-block;margin:10px 0 0;font-weight:600;font-size:18px}
+#count.go{background:var(--sun);color:var(--on);padding:4px 14px;border-radius:16px}
+#trip{display:flex;align-items:center;gap:10px;margin-top:12px}
+.col{display:grid;gap:16px;align-content:start}#shared{display:contents}#shared ul{margin-top:6px}
+.top #credit{margin-top:8px;font-size:14px;color:var(--dim)}#credit a{color:inherit}
+#soon{border-top:1px solid var(--track);margin-top:14px;padding-top:10px}
+.top li{gap:12px;padding:3px 0}.top li span{flex:0 0 146px;color:var(--dim)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+[hidden]{display:none!important}
+.btn{min-height:44px;padding:0 22px;border-radius:22px;border:2px solid var(--ink);background:none;font-weight:600;cursor:pointer}
+.main{background:var(--ink);color:var(--card)}
+
+form{display:flex;flex-wrap:wrap;gap:8px}
+input:not([type=checkbox],[type=radio]),select{min-height:44px;border:2px solid var(--ink);border-radius:22px;background:var(--card);padding:0 16px}
+form input{flex:1 1 220px}form select{flex:0 1 200px}
+.days{order:1;flex:1 1 100%;border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}dialog .days{order:0}
+.days legend{padding:0;margin-bottom:6px;font-weight:600}
+.days label{position:relative;display:grid;place-items:center;flex:1 1 40px;max-width:56px;min-height:44px;border:2px solid var(--track);border-radius:22px;font-weight:600;font-size:15px;cursor:pointer}
+form .days input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.days label:has(:checked){background:var(--ink);border-color:var(--ink);color:var(--card)}.days label:has(:focus-visible){outline:3px solid var(--sun);outline-offset:2px}
+.gone{order:1;flex:1 1 100%;display:flex;align-items:center;gap:10px;min-height:44px}
+form .gone input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--ink)}dialog .gone{order:0}
+.until{display:flex;align-items:center;gap:10px}form .until input{flex:none;width:170px}
+#msg{margin:12px 0 0;font-weight:600}#msg:empty{display:none}
+
+#lists{display:grid;gap:28px clamp(16px,3vw,48px);margin-top:28px}
+#lists h2{font-size:24px;display:flex;justify-content:space-between;align-items:baseline;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+#lists h2 small{font:400 15px Figtree,sans-serif}
+#lists p{color:var(--dim)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center}
+li label{flex:1;display:flex;gap:12px;align-items:center;min-height:56px;padding:6px 0;cursor:pointer}
+li input{appearance:none;flex:none;width:28px;height:28px;margin:0;border:2px solid var(--ink);border-radius:50%;cursor:pointer}
+li input:checked{background:var(--ink) radial-gradient(circle,var(--bg) 28%,transparent 32%)}
+li b{display:block;font-weight:600;font-size:17px;line-height:1.25;overflow-wrap:anywhere}
+li small{font-size:14px;color:var(--dim)}
+li button{min-width:44px;min-height:44px;border:0;background:none;color:var(--dim);font-size:14px;text-decoration:underline;cursor:pointer}
+.done b{text-decoration:line-through;font-weight:400}
+.moved b{color:var(--dim);font-weight:400}
+
+/* In the dark a window is hardly lighter than the page, so it gets an edge and a darker page behind it. */
+dialog{width:min(420px,calc(100vw - 32px));border:2px solid light-dark(transparent,color-mix(in srgb,var(--ink) 50%,var(--card)));border-radius:20px;padding:18px 0;overflow:hidden;background:var(--card);color:var(--ink)}
+/* The form scrolls, not the window, so the scrollbar stays clear of the round corners. */
+dialog[open]{display:flex;flex-direction:column}dialog form{overflow-y:auto;padding:4px 18px}
+dialog::backdrop{background:light-dark(color-mix(in srgb,var(--on) 70%,transparent),rgb(0 0 0/.7))}
+dialog h2{font-size:24px;margin:0 18px 12px}
+dialog form>*{flex:1 1 100%}
+dialog label{font-weight:600}dialog p{margin:0 0 10px;font-size:14px;color:var(--dim)}
+#webcals input:not([type=checkbox]),.more select,#routing input,[data-tab=backups] :is(select,input),[data-step="1"] input,[data-step="2"] select,[data-step="3"]>input{width:100%;margin:8px 0}
+:is(#links,#accounts) li{flex-wrap:wrap;gap:0 12px;padding:6px 0;overflow-wrap:anywhere}:is(#links,#accounts) small{display:block}:is(#links,#accounts) span{flex:1}#links input{appearance:auto;border-radius:0}
+:is(#links,#accounts) select{flex:0 1 190px}#accounts .cal{flex:1 1 100%;display:flex;align-items:center;gap:12px;padding:4px 0 4px 16px;font-weight:400}
+.more summary{font-weight:600;min-height:44px;padding:8px 0;cursor:pointer}.more>:is(select,input),#routing>*{width:100%}.more details{padding-left:18px}.more ol{margin:0 0 10px;padding-left:22px}.more ol li{display:list-item;padding:2px 0;font-size:15px}
+#lmsg,#smsg{color:var(--ink);font-weight:600;font-size:16px;overflow-wrap:anywhere}#smsg:empty,#lmsg:empty{display:none}
+#themes,#look{border:0;margin:0 0 14px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+:is(#themes,#look) legend{font-weight:600;padding:0;margin-bottom:6px}
+:is(#themes,#look) label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 10px;border:2px solid var(--track);border-radius:22px;cursor:pointer;position:relative}
+:is(#themes,#look) input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+#look label{padding:0 16px}:is(#themes,#look) label:has(:checked){border-color:var(--ink)}:is(#themes,#look) label:has(:focus-visible){outline:3px solid var(--sun);outline-offset:2px}
+#themes i{width:26px;height:26px;border-radius:50%;border:1px solid var(--ink)}
+#foot{margin-top:32px}
+#settings header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 18px 12px}#settings h2{margin:0}#settings h3{font-size:22px;margin-bottom:14px}
+#settings section:not(.on),.wizard :is(#tabs,#sclose,#sacts,.extra,h3),#settings:not(.wizard) #wacts{display:none}
+.panes{display:flex;flex:1;min-height:0}.panes form{flex:1;align-content:start}#tabs{flex:none;width:226px;overflow-y:auto;padding:4px 6px 4px 14px;display:flex;flex-direction:column;gap:2px}
+#tabs button{min-height:44px;padding:8px 14px;border:0;border-radius:14px;background:none;font-weight:600;text-align:left;cursor:pointer}#tabs [aria-current]{background:var(--ink);color:var(--card)}
+#settings:not(.wizard){width:min(860px,calc(100vw - 32px));height:min(680px,calc(100dvh - 38px))}#sback{display:none}
+/* On a phone, Settings opens as a list, and a section takes the list's place. */
+@media(max-width:719px){#settings:not(.wizard):not(.picked) form,.picked :is(#sh,#tabs){display:none}.picked #sback{display:block}
+#tabs{width:100%;padding:0 18px}#tabs button{padding:12px 2px;border-radius:0;border-bottom:1px solid var(--track)}#tabs button::after{content:"›";float:right}#tabs [aria-current]{background:none;color:inherit}}
+.way{border-top:1px solid var(--track)}.way[open]{padding-bottom:16px}.way summary{font-weight:600;font-size:17px;padding:12px 0;cursor:pointer}.way summary b{float:right}.way small{display:block;padding-left:18px;font-weight:400;font-size:14px;color:var(--dim)}#hyaml{overflow:auto;padding:12px;border:1px solid var(--track);border-radius:12px;font-size:14px;user-select:all;-webkit-user-select:all}.says{color:var(--ink);font-weight:600;font-size:16px;margin-top:12px}.says:empty{display:none}
+.way input:not([type]),.way [type=password]{width:100%;margin:8px 0}.gone [type=time]{width:auto;height:44px;margin:0}#nhow,#hhow{margin-top:14px}#ntopic{display:block;font-size:20px;margin-bottom:10px;overflow-wrap:anywhere;user-select:all}.btn:disabled{opacity:.45;cursor:default}
+#wacts,#sacts{border-top:1px solid var(--track);padding-top:14px}
+#copies li{flex-wrap:wrap;gap:0 12px;overflow-wrap:anywhere}#copies span{flex:1}#bmsg:empty{display:none}#bmsg,#bsays{color:var(--ink);font-weight:600;font-size:16px}#bfile{padding-top:8px}
+
+#door{max-width:460px;margin:auto;padding:max(24px,8vh) 16px 40px;display:grid;gap:16px}
+#door h1{font-size:44px;overflow-wrap:anywhere}#door p{margin:0}#door form,#door .card{background:var(--card);border-radius:20px;padding:20px}
+#door form>*{flex:1 1 100%}#door label{font-weight:600}#door form p{font-size:14px;color:var(--dim)}
+#dmsg{font-weight:600}#dmsg:empty,#amsg:empty,#code:empty{display:none}
+a.btn{display:grid;place-items:center;text-decoration:none;color:inherit}
+#devices{margin-bottom:14px}#devices li{gap:0 12px;padding:4px 0}#devices span{flex:1;overflow-wrap:anywhere}#devices small{display:block}
+:is(#code,#phone) p{font-size:16px;color:var(--ink);overflow-wrap:anywhere}:is(#code,#phone) .code{display:block;font:800 40px Gabarito,sans-serif}
+:is(#code,#phone,#wpassbox) input,#dpass{width:100%;margin:8px 0}:is(#code,#phone) svg{display:block;width:min(240px,100%);margin:0 0 12px;border-radius:12px;background:#fff}
+#amsg,#proxysays{color:var(--ink);font-weight:600;font-size:16px}.fold{border-top:1px solid var(--track);margin-top:14px;padding-top:14px}
+.fold summary{font-weight:600;min-height:44px;cursor:pointer}.fold summary b{float:right}.fold input:not([type=checkbox]){width:100%;margin:6px 0 10px}
+#tscan svg{display:block;width:min(240px,100%);margin:0 0 12px;border-radius:12px;background:#fff}#tscan b{overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}#spare:empty{display:none}#spare{columns:2;margin-bottom:12px;font-weight:600;user-select:all;-webkit-user-select:all}#spare li{display:block}
+#open{font-weight:600}#six{display:grid;gap:inherit}#six[hidden]{display:none}
+/* Pookie Mode: the same red in every theme. It fades in, since a flash can make people ill. */
+#pookie{width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:24px;overflow-y:auto;background:#b3001b;color:#fff;text-align:center;align-items:center;justify-content:safe center;gap:16px}
+#pookie svg{flex:none;width:min(180px,40vw)}#pookie h2{max-width:900px;margin:0;font-size:clamp(30px,6.5vw,68px);font-weight:800;line-height:1.1;text-wrap:balance;overflow-wrap:anywhere}
+#pookie p{color:#fff;font-size:18px;overflow-wrap:anywhere}#pookie .acts{justify-content:center;margin:0}#pookie .btn{border-color:#fff}#pookie .main{background:#fff;color:#b3001b}#pookie :focus-visible{outline-color:#fff}
+@media(prefers-reduced-motion:no-preference){#pookie[open]{animation:pfade .3s}#pookie svg{animation:psway 2.4s ease-in-out infinite}#lip{animation:plip .5s ease-in-out infinite alternate}#tear{animation:ptear 2.4s ease-in infinite}#pookie h2{animation:psway 3.6s ease-in-out infinite reverse}}
+@keyframes pfade{from{opacity:0}}@keyframes psway{0%,100%{transform:rotate(-1.5deg)}50%{transform:rotate(1.5deg)}}@keyframes plip{to{transform:translateY(1.5px)}}@keyframes ptear{0%{transform:none;opacity:0}20%{opacity:1}100%{transform:translateY(26px);opacity:0}}
+[data-tab=pookie] :is(textarea,select){width:100%;margin:8px 0}textarea{font:inherit;color:inherit;border:2px solid var(--ink);border-radius:22px;background:var(--card);padding:10px 16px;resize:vertical}#pkmsg{color:var(--ink);font-weight:600;font-size:16px}#pkmsg:empty{display:none}
+.tv #door{cursor:auto;max-width:620px}.tv #door :is(form,button){display:flex}.tv #door .btn{justify-content:center;align-items:center}
+
+@media(min-width:640px){.hero{display:grid;grid-template-columns:190px 1fr;gap:32px}#lists{grid-template-columns:repeat(3,1fr)}}
+
+/* /#tv: the Apple TV app's layout, only to look at. The script scales it to the screen as if it were 1280 wide. */
+.tv{color-scheme:dark;cursor:none;overflow:hidden}
+.tv main{max-width:none;padding:24px 48px}
+.tv .top{margin:12px 0 8px}.tv .top section{padding:14px 20px}.tv .col{gap:12px}.tv .top li span{flex-basis:160px}
+.tv h1{font-size:80px}
+.tv :is(form,button,#trip,#foot,.acts){display:none}
+.tv :is(h3,#when,li b,.top li b){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv #lists{margin-top:16px}
+.tv #lists label{min-height:36px;padding:0}.tv #lists i{font-style:normal;font-weight:600}
+.tv #lists label span{flex:1;display:flex;justify-content:space-between;align-items:baseline;gap:12px}.tv #lists label small{flex:none}
+</style>
+<script>
+// The picked theme, before anything is drawn. themes.json replaces it below in case it changed.
+try{if(!location.hash.startsWith('#tv'))document.documentElement.style.colorScheme=localStorage.look??''}catch{} // light, dark, or empty for what the device uses
+try{const t=JSON.parse(localStorage.theme);for(const k in t.css)document.documentElement.style.setProperty(k,t.css[k])}catch{}
+</script>
+</head>
+<body>
+<main>
+  <div class="hero">
+    <header><h1 id="clock"></h1><p id="date"></p></header>
+    <div id="day" aria-hidden="true"><div id="sun"></div><div id="track"><div id="past"></div></div><div id="blocks"></div>
+      <div id="hours"></div></div>
+  </div>
+  <div class="top">
+  <section id="cal" aria-labelledby="ch" hidden><h2 id="ch">Next on the calendar</h2><h3 id="next"></h3><p id="when"></p><p id="count"></p>
+    <label id="trip">Travel time <select id="travel"><option value="auto"></option><option value="0">No travel</option></select></label>
+    <p id="credit"><span id="osm">Drive from home without traffic, plus <span class="cushion"></span> min to park and check in. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>, <a href="https://www.openstreetmap.org/fixthemap">fix the map</a></span><span id="gguess">Drive from home without traffic, from Google Maps, plus <span class="cushion"></span> min to park and check in.</span><span id="google">Drive from home in traffic right now, from Google Maps, plus <span class="cushion"></span> min to park and check in.</span></p>
+    <ul id="soon"></ul></section>
+  <div class="col"><section aria-labelledby="nh"><h2 id="nh">One thing to do now</h2><h3 id="one"></h3><p id="why"></p>
+    <div class="acts" id="acts"><button class="btn main" id="did">Done</button><button class="btn" id="later">Later</button><button class="btn" id="skip">Show another</button></div>
+    <div class="acts" id="away" hidden><button class="btn main" id="back">I'm back</button><button class="btn" id="vacdate">Change date</button></div></section><div id="shared"></div></div>
+  </div>
+  <form id="add">
+    <input id="new" aria-label="Add something" placeholder="Add it before you forget it" maxlength="200" autocomplete="off" required>
+    <select id="rep" aria-label="How often"></select>
+    <select id="at" aria-label="Part of the day"></select>
+    <fieldset class="days" id="days" hidden><legend>On these days</legend></fieldset>
+    <label class="gone" hidden><input type="checkbox" id="gone"> Auto-dismiss if missed</label>
+    <button class="btn main">Add</button>
+  </form>
+  <p id="msg" role="status"></p>
+  <div id="lists"></div>
+  <div class="acts" id="foot"><button class="btn" id="vac">Vacation mode</button><button class="btn" id="opensettings">Settings</button></div>
+</main>
+<section id="door" aria-labelledby="dh" hidden>
+  <h1 id="dh"></h1><p id="open" hidden>This connection isn't encrypted, so others on the way could read your password. Put the board behind https before you sign in from here. The guide <a href="https://github.com/austincnunn/wallminder/blob/main/docs/internet.md" target="_blank" rel="noreferrer">Open the board to the internet</a> says how.</p><p id="dmsg" role="alert"></p>
+  <form id="setupform"><p>Welcome. Set up this board with its setup code. The server shows it in its log, or right after a password reset.</p>
+    <label for="scode">Setup code</label><input id="scode" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+    <label for="suser">Choose a name to sign in with</label><input id="suser" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="60" required>
+    <label for="spass">Choose a password</label><input id="spass" type="password" autocomplete="new-password" minlength="8" maxlength="1000" required>
+    <p>At least 8 characters. Best is a passphrase: a few random words that don't belong together. It's easy to remember and hard to guess.</p><button class="btn main">Set up</button></form>
+  <form id="scanform"><p>This signs you in to the board from the code you scanned. The code works once.</p><button class="btn main">Use it in this browser</button></form>
+  <form id="passform"><label for="user">Name</label><input id="user" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="60" required>
+    <label for="pass">Password</label><input id="pass" type="password" autocomplete="current-password" maxlength="1000" required>
+    <div id="six" hidden><label for="scode6">Code from your authenticator app</label><input id="scode6" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="40"><p>Lost your phone? Enter one of your recovery codes instead.</p></div><button class="btn main">Sign in</button></form>
+  <a class="btn" id="sso"></a>
+  <form id="codeform"><label for="dcode">Code from a signed-in device</label><input id="dcode" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required>
+    <p>On a phone or computer that is signed in, open Settings, then Devices and sign-in.</p><button class="btn main">Join</button></form>
+</section>
+<dialog id="vacation" aria-labelledby="vh"><h2 id="vh">Vacation mode</h2><form id="vacform">
+  <p>Pauses chores on every device. Appointments and leave times carry on.</p>
+  <label class="until">Turn it off on <input type="date" id="until"></label>
+  <p>Optional. Chores come back that morning.</p>
+  <div class="acts"><button class="btn main" id="vacsave"></button><button class="btn" type="button" id="vaccancel">Cancel</button></div>
+</form></dialog>
+<dialog id="edit" aria-labelledby="eh"><h2 id="eh">Edit</h2><form id="editform">
+  <input id="ename" aria-label="Name" maxlength="200" autocomplete="off" required>
+  <select id="efreq" aria-label="How often"></select>
+  <select id="eat" aria-label="Part of the day"></select>
+  <fieldset class="days" id="edays" hidden><legend>On these days</legend></fieldset>
+  <label class="gone" hidden><input type="checkbox" id="egone"> Auto-dismiss if missed</label>
+  <div class="acts"><button class="btn main">Save</button><button class="btn" type="button" id="cancel">Cancel</button><button class="btn" type="button" id="del">Delete</button></div>
+</form></dialog>
+<dialog id="pookie" role="alertdialog" aria-labelledby="pktext" aria-describedby="pkwhat"><svg viewBox="0 0 120 112" aria-hidden="true"><g fill="#f3c9a5"><circle cx="24" cy="24" r="18"/><circle cx="96" cy="24" r="18"/><ellipse cx="60" cy="60" rx="50" ry="46"/></g><g fill="#e59a8c"><circle cx="24" cy="24" r="9"/><circle cx="96" cy="24" r="9"/><circle cx="26" cy="72" r="8"/><circle cx="94" cy="72" r="8"/></g><g fill="#2a1030"><circle cx="41" cy="56" r="10"/><circle cx="79" cy="56" r="10"/><ellipse cx="60" cy="70" rx="6" ry="4"/></g><g fill="#fff"><circle cx="38" cy="52" r="4"/><circle cx="76" cy="52" r="4"/><circle cx="45" cy="60" r="2"/><circle cx="83" cy="60" r="2"/></g><g fill="none" stroke="#2a1030" stroke-width="3" stroke-linecap="round"><path d="M30 41l12-5M90 41l-12-5"/><path id="lip" d="M50 88q10-10 20 0"/></g><path id="tear" d="M86 66q7 9 0 13q-7-4 0-13" fill="#8fd3ff"/></svg>
+  <h2 id="pktext"></h2><p id="pkwhat"></p>
+  <div class="acts"><button class="btn main" type="button" id="pkdo">Fine, I'll do it</button><button class="btn" type="button" id="pkskip">Sorry, Pookie. Skip it</button></div></dialog>
+<dialog id="settings" aria-labelledby="sh"><header><h2 id="sh">Settings</h2><button class="btn" type="button" id="sback">All settings</button><button class="btn" type="button" id="sclose">Close</button></header>
+<div class="panes"><nav id="tabs" aria-label="Settings"><button value="theme">Theme</button><button value="clock">Clock and time zone</button><button value="home">Home and maps</button><button value="calendars">Calendars</button><button value="alerts">Alerts</button><button value="pookie">Pookie Mode</button><button value="devices" id="signin">Devices and sign-in</button><button value="backups">Backups</button><button value="about">About</button></nav>
+<form id="settingsform" novalidate>
+  <section data-step="1"><label for="newpass">Choose another password</label><input id="newpass" type="password" autocomplete="new-password" maxlength="1000">
+  <p>Your password is saved. Leave this empty to keep it, or type a new one of at least 8 characters.</p></section>
+  <section data-tab="clock" data-step="2"><h3>Clock and time zone</h3><label for="clk">Clock on every device</label><select id="clk"><option value="12">12-hour, 5:30 pm</option><option value="24">24-hour, 17:30</option></select>
+  <label for="zone">Time zone</label><select id="zone"></select>
+  <p>This sets the times on the board. A new day of chores starts at 4 in the morning, not at midnight, so a chore you tick late at night still counts for that evening.</p></section>
+  <section data-tab="home" data-step="3"><h3>Home and maps</h3><label for="home">Home address</label>
+  <input id="home" maxlength="300" autocomplete="street-address" placeholder="Street, city, state, ZIP">
+  <p>Used to work out when to leave. Until it is filled in, no address is looked up anywhere. After that, map services get it, and "Map services" below says who gets what.</p>
+  <label for="gkey">Google Maps key</label>
+  <input id="gkey" type="password" maxlength="200" autocomplete="off">
+  <p>Optional. Checks traffic shortly before you leave. Once saved, it isn't shown again. <a href="https://developers.google.com/maps/documentation/routes/get-api-key" target="_blank" rel="noreferrer">How to get a key from Google</a></p>
+  <button class="btn" type="button" id="nokey">Remove key</button>
+  <details class="more"><summary>Map services</summary>
+    <label for="finder">Finds addresses</label><select id="finder"><option value="">US Census, free, only for the US</option><option value="google">Google, with your key</option><option value="own">My own Nominatim server</option><option value="off">Off</option></select>
+    <input id="finderurl" maxlength="300" autocapitalize="off" placeholder="https://nominatim.example.com" aria-label="Address of your Nominatim server">
+    <p id="findersays"></p>
+    <div id="routing"><label for="router">Works out the drive</label><select id="router"><option value="">OpenStreetMap's server, free</option><option value="own">My own OSRM server</option><option value="off">Off</option></select>
+    <input id="routerurl" maxlength="300" autocapitalize="off" placeholder="https://osrm.example.com" aria-label="Address of your OSRM server">
+    <p id="routersays"></p></div></details></section>
+  <section data-tab="calendars" data-step="4" id="webcals"><h3>Calendars</h3><ul id="accounts"></ul><ul id="links"></ul>
+    <p>Only your own events count down to when you leave. Someone else's calendar gets its own card.</p>
+    <details class="more"><summary>Add Fastmail, iCloud, Nextcloud or another account</summary>
+      <label for="akind">Account</label><select id="akind"><option value="fastmail">Fastmail</option><option value="icloud">iCloud</option><option value="nextcloud">Nextcloud</option><option value="other">Another CalDAV server</option></select>
+      <p id="asays"></p>
+      <input id="aurl" maxlength="500" autocapitalize="off" placeholder="https://cloud.example.com" aria-label="Address of the server">
+      <label for="auser">User name</label><input id="auser" maxlength="500" autocomplete="off" autocapitalize="off">
+      <label for="apass">App password</label><input id="apass" type="password" maxlength="500" autocomplete="new-password">
+      <p>The board only reads the calendars. The password stays on your server and isn't shown again.</p>
+      <button class="btn" type="button" id="addaccount">Add account</button></details>
+    <details class="more"><summary>Add a Google, Outlook or other calendar by its link</summary>
+      <details><summary>How to get the link from Google</summary><ol><li>On a computer, open <a href="https://calendar.google.com/calendar/r/settings" target="_blank" rel="noreferrer">Google Calendar's settings</a>.</li><li>On the left, under "Settings for my calendars", choose the calendar.</li><li>Under "Integrate calendar", copy the "Secret address in iCal format".</li><li>Paste it below.</li></ol>
+      <p>If it isn't there on a work or school account, its administrator has turned it off.</p></details>
+      <details><summary>How to get the link from Outlook</summary><ol><li>On a computer, open Outlook on the web and choose Settings, Calendar, then "Shared calendars".</li><li>Under "Publish a calendar", choose the calendar and "Can view all details", then "Publish".</li><li>Copy the ICS link, not the HTML one.</li><li>Paste it below.</li></ol>
+      <p>If you can't publish on a work or school account, its administrator has turned it off.</p></details>
+      <label for="link">Calendar link</label><input id="link" maxlength="2000" autocomplete="off" placeholder="Paste a calendar link">
+      <p>Such a link works like a password, so it isn't shown again.</p>
+      <label for="linkwhose">Whose calendar is it?</label><select id="linkwhose"><option value="mine">Mine</option><option value="theirs">Someone else's</option></select>
+      <label class="gone"><input type="checkbox" id="linktravel" checked> Check travel times for this calendar</label>
+      <p>Travel times send an event's street address to a map service. Turn this off to keep a calendar's addresses private. A time you set by hand still works. The board leaves out what looks like a meeting link, phone number or PIN, but it can't catch every one.</p>
+      <button class="btn" type="button" id="addlink">Add calendar</button></details>
+    <p id="lmsg" role="status"></p>
+  <div class="extra"><label class="gone"><input type="checkbox" id="noallday"> Hide all-day events on every device</label>
+    <div id="checker"><p id="checked" role="status"></p><button class="btn" type="button" id="checknow">Check calendar now</button></div></div></section>
+  <section data-tab="theme" data-step="5"><h3>Theme</h3><fieldset id="themes" hidden><legend>Theme on this device</legend></fieldset>
+    <fieldset id="look"><legend>Light or dark on this device</legend><label><input type="radio" name="look" value="" checked>Same as the device</label><label><input type="radio" name="look" value="light">Light</label><label><input type="radio" name="look" value="dark">Dark</label></fieldset></section>
+  <section data-step="6"><p>Scan this with your phone's camera to add it. You can also do this later, in Settings under "Devices and sign-in".</p><div id="phone"></div>
+    <div id="wpassbox" hidden><label for="wpass">Your password, if it asks for that</label><input id="wpass" type="password" autocomplete="current-password" maxlength="1000"></div>
+    <div class="acts"><button class="btn" type="button" id="again">Make a new code</button></div></section>
+  <section data-tab="alerts"><h3>Alerts</h3>
+    <p>You get one 15 minutes before you have to leave for your own appointments, and one when it's time. Vacation mode pauses the ones for chores.</p>
+    <details class="way" id="pbox"><summary>On this device <b id="pstate"></b><small>Only this device can read them</small></summary>
+      <p>These come even when the board is closed. They pass through the company behind your browser: Apple, Google, Mozilla or Microsoft. It can see that your board sent something and when, but not what it says.</p>
+      <div id="pform"></div></details>
+    <details class="way" id="nbox"><summary>ntfy <b id="nstate"></b><small>ntfy's server and anyone with the channel's name can read them</small></summary>
+      <p>A free app for iPhone and Android.</p>
+      <label for="nserver">ntfy server</label><input id="nserver" maxlength="300" autocapitalize="off" value="https://ntfy.sh">
+      <div id="nform"></div>
+      <div id="nhow" hidden><p>In the ntfy app, press + and enter this name:</p><b id="ntopic"></b><p id="nother">Choose "Use another server" there too, and enter the server's address from above.</p><p>Keep the name to yourself. If someone else learns it, turn these off and on again to get a new one.</p></div></details>
+    <details class="way" id="obox"><summary>Pushover <b id="ostate"></b><small>Pushover can read them</small></summary>
+      <p>An app that you pay for once for iPhones, once for Android and once for computers. Your user key is on <a href="https://pushover.net/dashboard" target="_blank" rel="noreferrer">your Pushover page</a>. <a href="https://pushover.net/apps/build" target="_blank" rel="noreferrer">Register an app there</a> with any name to get the token.</p>
+      <label for="ouser">User key</label><input id="ouser" type="password" maxlength="60" autocomplete="off">
+      <label for="otoken">App token</label><input id="otoken" type="password" maxlength="60" autocomplete="off">
+      <div id="oform"></div></details>
+    <details class="way" id="hbox"><summary>Home Assistant <b id="hstate"></b><small>Home Assistant can read them, and whatever it passes them on to</small></summary>
+      <p>Starts an automation in Home Assistant, which can alert your phone, switch on a light or say it out loud.</p>
+      <label for="hserver">Home Assistant's address</label><input id="hserver" maxlength="300" autocapitalize="off" placeholder="http://192.168.1.30:8123">
+      <div id="hform"></div>
+      <div id="hhow" hidden><p>In Home Assistant, open Settings, then "Automations & scenes", and create a new automation. Copy this text, click an empty spot in the new automation and paste it with Ctrl+V, or Cmd+V on a Mac. Then choose your phone in the action, and save.</p><pre id="hyaml" tabindex="0" aria-label="The automation"></pre><p>Keep the webhook's name to yourself. Anyone at home who knows it can start this automation.</p></div></details></section>
+  <section data-tab="pookie"><h3>Pookie Mode</h3>
+  <label class="gone"><input type="checkbox" id="pkon"> Turn on Pookie Mode</label>
+  <p>When you press Later on the same chore too many times in a row, the whole screen turns red and Pookie has something to say. You can still skip it. Doing the chore makes Pookie forget all about it.</p>
+  <label for="pksays">What it says</label><textarea id="pksays" rows="3" maxlength="200" placeholder="POOKIE WILL BE DISAPPOINTED IN YOU IF YOU SKIP THIS AGAIN"></textarea>
+  <label for="pkafter">When it shows up</label><select id="pkafter"></select>
+  <p>This is the same on every phone and computer. Leave the text empty to get the first one back.</p>
+  <div class="acts"><button class="btn main" type="button" id="pksave">Save</button><button class="btn" type="button" id="pktry">Show me</button></div>
+  <p id="pkmsg" role="status"></p></section>
+  <section data-tab="devices"><h3>Devices and sign-in</h3>
+  <ul id="devices"></ul>
+  <label for="dpass">Your password, to add a phone or computer, or remove a device</label><input id="dpass" type="password" autocomplete="current-password" maxlength="1000">
+  <div class="acts"><button class="btn" type="button" id="addphone">Add a phone or computer</button><button class="btn" type="button" id="addtv">Add a TV, only to look at</button></div>
+  <div id="code"></div>
+  <p id="proxysays" hidden></p>
+  <details class="fold" id="mebox"><summary>Your account</summary>
+    <label for="mname">Name to sign in with</label><input id="mname" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="60">
+    <label for="mnew">New password</label><input id="mnew" type="password" autocomplete="new-password" maxlength="1000">
+    <p>At least 8 characters. Best is a passphrase: a few random words that don't belong together. Leave this empty to keep your password.</p>
+    <label for="mpass">Current password</label><input id="mpass" type="password" autocomplete="current-password" maxlength="1000">
+    <label class="gone"><input type="checkbox" id="mothers" checked> Sign out all other devices, TVs too</label>
+    <div class="acts"><button class="btn main" type="button" id="msave">Save</button></div>
+  </details>
+  <details class="fold" id="tbox"><summary>Authenticator app <b id="tstate"></b></summary>
+    <p id="tsays"></p>
+    <ul id="spare"></ul>
+    <button class="btn" type="button" id="tstart">Set it up</button>
+    <div id="tform"><div id="tscan"></div>
+      <div id="tcodebox"><label for="tcode">Code that the app shows</label><input id="tcode" inputmode="numeric" autocomplete="one-time-code" maxlength="20"></div>
+      <label for="tpass">Your password</label><input id="tpass" type="password" autocomplete="current-password" maxlength="1000">
+      <div class="acts"><button class="btn main" type="button" id="tsave"></button></div></div>
+  </details>
+  <details class="fold" id="ssobox"><summary>Sign in with Authelia or a similar service</summary>
+    <p>Optional. It leads to the same account as your password. It has to support OpenID Connect. Register this board there first, with this redirect address: <b id="redirect"></b></p>
+    <label for="sname">Name on the button</label><input id="sname" maxlength="60" placeholder="Authelia">
+    <label for="saddress">Address of the service</label><input id="saddress" maxlength="300" placeholder="https://auth.example.com" autocapitalize="off">
+    <label for="sboard">Address of this board</label><input id="sboard" maxlength="300" autocapitalize="off">
+    <label for="sclient">Client ID</label><input id="sclient" maxlength="300" autocomplete="off" autocapitalize="off">
+    <label for="ssecret">Client secret</label><input id="ssecret" type="password" maxlength="500" autocomplete="off">
+    <label for="speople">People who may sign in</label><input id="speople" maxlength="2000" autocapitalize="off" placeholder="sam, jo@example.com">
+    <p>User names or email addresses, with commas between. Use names only if people can't change their own name there. An email has to be verified there.</p>
+    <label for="sgroups">Groups that may sign in</label><input id="sgroups" maxlength="2000" autocapitalize="off">
+    <p>Everyone on these lists comes into the one account of this board, and the board doesn't ask them for a code from an authenticator app. Turn that on at the service. Taking someone off doesn't sign out a phone they added with a code. Remove it from the list above.</p>
+    <label for="ssopass">This board's password, for any change here</label><input id="ssopass" type="password" autocomplete="current-password" maxlength="1000">
+    <div class="acts"><button class="btn main" type="button" id="ssosave">Save</button><button class="btn" type="button" id="ssodel">Remove</button></div>
+    <label class="gone"><input type="checkbox" id="passon"> Allow the password too</label>
+    <p>Keep this on to get in when the service is down.</p>
+  </details>
+  <p id="amsg" role="status"></p>
+  <button class="btn" type="button" id="signout">Sign out here</button></section>
+  <section data-tab="backups"><h3>Backups</h3><p id="bsays" role="status"></p>
+    <label for="bevery">Back up by itself</label><select id="bevery"><option value="day">Every day</option><option value="week">Every Sunday</option><option value="off">Off</option></select>
+    <div id="bplan"><label for="bat">At</label><input type="time" id="bat"><label for="bkeep">Copies to keep</label><input type="number" id="bkeep" min="1" max="365"></div>
+    <p id="bwhere"></p>
+    <label for="bpass">Your password, to download a backup</label><input id="bpass" type="password" autocomplete="current-password" maxlength="1000">
+    <div class="acts"><button class="btn" type="button" id="bnow">Back up now</button><button class="btn" type="button" id="bget">Download a backup</button></div>
+    <p>A backup holds your calendar passwords and Google key, so keep it private. It leaves out your account, devices and alerts.</p>
+    <details class="more"><summary>Restore a backup</summary>
+      <p>This replaces every chore and setting on this board. Your account, devices and alerts stay as they are.</p>
+      <ul id="copies"></ul>
+      <label for="bfile">Or choose a file</label><input type="file" id="bfile" accept=".db"><button class="btn" type="button" id="brestore">Restore this file</button></details>
+    <p id="bmsg" role="status"></p></section>
+  <section data-tab="about"><h3>About</h3><p id="version"></p><p>Free software under the AGPL: <a href="https://github.com/austincnunn/wallminder" target="_blank" rel="noreferrer">source code</a></p></section>
+  <p id="smsg" role="status"></p>
+  <div class="acts" id="wacts"><button class="btn main" id="wnext"></button><button class="btn" type="button" id="wback">Back</button><button class="btn" type="button" id="wskip">Skip</button></div>
+  <div class="acts" id="sacts"><button class="btn main" id="ssave">Save</button></div>
+</form></div></dialog>
+
+<script type="module">
+import {travel,pick,headline,countdown} from './leave.mjs';
+import {qr} from './qr.mjs';
+const $=i=>document.getElementById(i), esc=s=>s.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const groups=[['day','Today'],['week','This week'],['month','This month']];
+// The address ends in #tv, or #tv=ocean to pick a theme.
+const [,tv,tvTheme]=location.hash.match(/^#(tv)(?:=(.*))?$/)??[];
+if(tv){
+  document.documentElement.className='tv';
+  document.querySelector('main').inert=true;
+  (onresize=()=>document.documentElement.style.zoom=innerWidth/1280)();
+}
+onhashchange=()=>location.reload();
+let items=null, cal={state:'off',events:[]}, up, turn=0, seq=0, writing=0, editing, stale=false, unsaved=false;
+
+const open=()=>groups.flatMap(([g])=>items.filter(i=>i.group===g&&i.now&&!i.wait));
+const current=()=>{const o=open();return o[turn%o.length]};
+
+// "days" is weekly on the days picked below the menu; the server calls both kinds "week".
+const weekdays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+$('rep').innerHTML=$('efreq').innerHTML=[['once','Just once'],['day','Every day'],['days','Certain days'],['week','Any day, every week'],['month','Every month']]
+  .map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
+// When each part of the day starts, as app.py has it.
+const parts=[['08:00','Morning','This morning'],['12:00','Afternoon','This afternoon'],['17:00','Evening','This evening'],['20:00','Night','Tonight']];
+$('at').innerHTML=$('eat').innerHTML='<option value="">Anytime</option>'+parts.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
+for(const id of ['days','edays']){
+  $(id).innerHTML+=weekdays.map((d,n)=>`<label><input type="checkbox" value="${n}" aria-label="${d}">${d.slice(0,3)}</label>`).join('');
+  $(id).onchange=e=>{if(!picked(id).length)e.target.checked=true}; // at least one day
+}
+const picked=id=>[...$(id).querySelectorAll(':checked')].map(b=>+b.value);
+const setDays=(id,list)=>$(id).querySelectorAll('input').forEach(b=>b.checked=list.includes(+b.value));
+const repeat=(menu,box,list)=>{const own=$(menu).value==='days';return {freq:own?'week':$(menu).value,weekdays:own?picked(list):null,dismiss:own&&$(box).checked,at:$(menu==='rep'?'at':'eat').value||null}};
+// Only a weekday chore can be missed for good, so only it has the auto-dismiss box.
+const showBox=(menu,box,list)=>{
+  $(box).parentElement.hidden=$(list).hidden=$(menu).value!=='days';
+  if(!picked(list).length)setDays(list,[(new Date().getDay()+6)%7]);
+};
+$('rep').onchange=()=>showBox('rep','gone','days');$('efreq').onchange=()=>showBox('efreq','egone','edays');
+
+const mins=[5,10,15,20,25,30,40,45,50,60,75,90,120];
+$('travel').innerHTML+=mins.map(m=>`<option value="${m}">${m} min</option>`).join('');
+// The board's own setting, the same on every device, and not what the browser thinks.
+const clock=d=>cal.clock==='24'?`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`:`${d.getHours()%12||12}:${String(d.getMinutes()).padStart(2,'0')} ${d.getHours()<12?'am':'pm'}`;
+const at=ms=>clock(new Date(ms));
+const days=(ms,now)=>Math.round((new Date(ms).setHours(0,0,0,0)-new Date(now).setHours(0,0,0,0))/864e5);
+const day=(ms,now,weekday='long')=>{const n=days(ms,now);return n<=0?'Today':n===1?'Tomorrow':new Date(ms).toLocaleDateString([],{weekday})};
+
+function renderCalendar(now){
+  $('noallday').checked=!!cal.hide_all_day;
+  $('cal').hidden=cal.state==='off';
+  const mine=cal.events.filter(e=>!e.shared), left=mine.filter(e=>e.end>now), state=cal.old?'error':cal.state, old=state==='error'?' Calendar may be out of date.':'';
+  up=pick(left,now);
+  $('next').textContent=headline(state,up);
+  $('when').textContent=up?`${day(up.start,now)} at ${at(up.start)}${up.location?'. '+up.location:''}.${old}`:state==='ok'?'For the next 7 days.':state==='error'?'This keeps trying by itself.':'';
+  const [words,go]=up?countdown(up,now,at):['',false];
+  $('count').textContent=words;$('count').className=go?'go':'';$('count').hidden=!words;
+  $('trip').hidden=!up||now>=up.start;
+  $('credit').hidden=$('trip').hidden||up.manual!=null||!up.auto;
+  document.querySelectorAll('.cushion').forEach(s=>s.textContent=cal.cushion);
+  $('google').hidden=up?.live==null;$('osm').hidden=up?.live!=null||cal.drives_by==='google';$('gguess').hidden=up?.live!=null||cal.drives_by!=='google';
+  if(up&&document.activeElement!==$('travel')){
+    $('travel').options[0].textContent=up.live!=null?`Traffic now, ${up.live} min`:up.auto!=null?up.auto?`Auto, ${up.auto} min`:'At home':'Not set';
+    $('travel').value=up.manual??'auto';
+  }
+  const rows=list=>list.slice(0,tv?2:4).map(e=>`<li><span>${day(e.start,now,'short')}${e.all_day?', all day':', '+at(e.start)}</span><b>${esc(e.title)}</b></li>`).join('');
+  const soon=left.filter(e=>e!==up);
+  $('soon').hidden=!soon.length;
+  $('soon').innerHTML=rows(soon);
+  const theirs=Object.groupBy(cal.events.filter(e=>e.shared&&e.end>now),e=>e.shared);
+  $('shared').innerHTML=Object.entries(theirs).map(([name,list])=>`<section><h2>${esc(name)}</h2><ul>${rows(list)}</ul></section>`).join('');
+  const dawn=new Date(now).setHours(6,0,0,0), pc=ms=>Math.min(100,Math.max(0,(ms-dawn)/648e3));
+  $('blocks').innerHTML=mine.filter(e=>!e.all_day&&pc(e.end)>pc(e.start)).map(e=>`<i style="left:${pc(e.start)}%;width:${pc(e.end)-pc(e.start)}%"></i>`).join('');
+}
+
+function render(){
+  const focus=document.activeElement?.id, now=new Date();
+  $('clock').textContent=clock(now).replace(/ .*/,'');
+  $('hours').innerHTML=(cal.clock==='24'?['06:00','12:00','18:00','24:00']:['6 am','noon','6 pm','midnight']).map(h=>`<span>${h}</span>`).join('');
+  $('date').textContent=now.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
+  const p=Math.max(0,(now.getHours()*60+now.getMinutes()-360)/10.8); // the strip runs 6 am to midnight
+  $('sun').style.left=p+'%';$('sun').style.bottom=32+28*Math.sin(p/100*Math.PI)+'px';$('past').style.width=p+'%';
+  $('msg').textContent=unsaved?"That didn't save. Check your connection and try again.":stale?"Can't reach the server, so this list may be out of date.":cal.backup_failed?"The last backup didn't work. Open Settings, then Backups, to see why.":'';
+
+  renderCalendar(+now);
+  const c=items&&current();
+  const rest=items?.some(i=>!i.done), soon=items?.filter(i=>i.wait).sort((a,b)=>a.at<b.at?-1:1)[0];
+  const off=cal.vacation?.on;
+  $('away').hidden=!off;$('vac').hidden=!!off;
+  $('one').textContent=off?'On vacation':!items?(stale?'Not connected':'Loading'):c?c.name:soon?'Nothing right now':items.length?'All done':'Nothing here yet';
+  $('why').textContent=off?'Chores are paused'+(cal.vacation.until?` until ${new Date(cal.vacation.until+'T00:00').toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})}.`:'.'):!items?(stale?'Check your connection to the board. This keeps trying by itself.':''):c?c.note:soon?`${parts.find(p=>p[0]===soon.at)[2]}: ${soon.name.replace(/[^.!?…]$/,'$&.')}`:items.length?rest?'Nothing else needs doing today.':'Nothing left on any list.':tv?'Add your first thing from your phone.':'Add your first thing below.';
+  $('acts').hidden=!c||off;
+  if(!items)return;
+
+  $('lists').innerHTML=groups.map(([g,title])=>{
+    const own=items.filter(i=>i.group===g).sort((a,b)=>a.done-b.done||a.later-b.later), left=own.filter(i=>!i.done&&!i.later).length;
+    return `<section><h2>${title}<small>${off&&left?'Paused':left?left+' left':own.length?own.every(i=>i.done)?'All done':'Done for today':''}</small></h2>${own.length?'':'<p>Nothing yet.</p>'}<ul>`+(tv?own.filter(i=>!i.done&&!i.later).slice(0,4):own).map(i=>
+      `<li class="${i.done?'done':i.later?'moved':''}"><label>${tv?'<i aria-hidden="true">–</i>':`<input type="checkbox" id="i${i.id}" ${i.done?'checked':''}>`}<span><b>${esc(i.name)}</b><small>${esc(tv?parts.find(p=>p[0]===i.at)?.[1]??'':i.note)}</small></span></label>${i.now||i.later?`<button id="l${i.id}" aria-label="${i.later?'Move '+esc(i.name)+' back to today':'Move '+esc(i.name)+' to tomorrow'}">${i.later?'Undo':'Later'}</button>`:''}<button id="e${i.id}" aria-label="Edit ${esc(i.name)}">Edit</button></li>`).join('')+'</ul></section>'}).join('');
+  if(focus&&document.activeElement===document.body)$(focus)?.focus();
+}
+
+// Every call answers with the whole list. Polls wait for writes, and an older answer never replaces a newer one.
+async function call(method,path='',body){
+  const read=method==='GET', n=++seq;
+  if(!read)writing++;
+  try{
+    const r=await fetch('/api/items'+path,{method,headers:body&&{'Content-Type':'application/json'},body:body&&JSON.stringify(body),signal:AbortSignal.timeout(8000)});
+    if(r.status===401)door();
+    if(!r.ok)throw Error(r.status);
+    const list=await r.json();
+    if(n===seq)items=list;
+    stale=false;if(!read)unsaved=false;
+    // A TV stays open for weeks: start fresh every day, to free memory and pick up updates, but only while the server answers.
+    if(tv&&performance.now()>864e5)location.reload();
+    return true;
+  }catch{
+    if(read)stale=true;else unsaved=true;
+    return false;
+  }finally{if(!read)writing--;render()}
+}
+// shortcut: other devices' changes show up within 10 seconds, use server-sent events if that feels slow
+const poll=()=>{if(!document.hidden&&!writing&&$('door').hidden){call('GET');calendar('/api/calendar')}};
+async function calendar(url,body){
+  try{
+    const r=await fetch(url,{method:body?'POST':'GET',headers:body&&{'Content-Type':'application/json'},body:body&&JSON.stringify(body),signal:AbortSignal.timeout(8000)});
+    if(r.status===401)door();
+    if(!r.ok)throw Error(r.status);
+    cal=await r.json();for(const e of cal.events)e.travel=travel(e,cal.cushion);if(body)unsaved=false;
+  }catch{if(body)unsaved=true;else if(cal.state==='ok')cal.state='error'}
+  render();
+}
+$('travel').onchange=e=>{const minutes=e.target.value==='auto'?null:+e.target.value;e.target.blur();calendar('/api/travel',{title:up.title,minutes})};
+
+const vacation=async(on,until=null)=>{await calendar('/api/vacation',{on,until});await call('GET')};
+$('vac').onclick=$('vacdate').onclick=()=>{
+  const d=new Date();d.setDate(d.getDate()+1);
+  $('until').min=d.toLocaleDateString('en-CA'); // YYYY-MM-DD
+  $('until').value=cal.vacation?.until??'';$('vacsave').textContent=cal.vacation?.on?'Save':'Turn on';$('vacation').showModal();
+};
+$('vacform').onsubmit=e=>{e.preventDefault();$('vacation').close();vacation(true,$('until').value||null)};
+$('vaccancel').onclick=()=>$('vacation').close();
+$('back').onclick=()=>vacation(false);
+// The next chore slides in under the finger, so a double tap must not change it too.
+const rest=button=>{button.disabled=true;setTimeout(()=>button.disabled=false,1000)};
+$('did').onclick=e=>{rest(e.target);call('PATCH','/'+current().id,{done:true})};
+const postpone=(i,button)=>{
+  rest(button);
+  const move=()=>call('PATCH','/'+i.id,{later:!i.later});
+  if(!i.later&&cal.pookie?.on&&i.skips+1>=cal.pookie.after)disappoint(cal.pookie.text,i.skips?`That would be ${i.skips+1} times in a row for "${i.name}".`:`You are about to skip "${i.name}".`,move);
+  else move();
+};
+// Pookie Mode: `skip` only runs when someone insists. Escape counts as giving in.
+const disappoint=(text,what,skip)=>{
+  $('pktext').textContent=text;$('pkwhat').textContent=what;
+  $('pkdo').onclick=()=>$('pookie').close();
+  $('pkskip').onclick=()=>{$('pookie').close();skip?.()};
+  $('pookie').showModal();
+};
+$('pkafter').innerHTML=Array.from({length:10},(_,n)=>`<option value="${n+1}">${n?`On skip ${n+1} in a row`:'On every skip'}</option>`).join('');
+const showPookie=()=>{const p=cal.pookie;$('pkmsg').textContent='';if(p){$('pkon').checked=p.on;$('pksays').value=p.text;$('pkafter').value=p.after}};
+$('pksave').onclick=async()=>{
+  const s=await ask('/api/pookie',{on:$('pkon').checked,text:$('pksays').value,after:+$('pkafter').value});
+  if(!s.error){cal.pookie=s.pookie;showPookie()}
+  $('pkmsg').textContent=s.error??(s.pookie.on?'Saved. Pookie is watching.':'Saved. Pookie is off.');
+};
+$('pktry').onclick=()=>disappoint($('pksays').value.trim()||$('pksays').placeholder,'This is only a rehearsal. Nothing gets skipped.');
+$('later').onclick=e=>postpone(current(),e.target);
+$('skip').onclick=()=>{turn++;render()};
+$('lists').onchange=e=>call('PATCH','/'+e.target.id.slice(1),{done:e.target.checked});
+$('lists').onclick=e=>{
+  if(e.target.tagName!=='BUTTON')return;
+  const item=items.find(i=>i.id===+e.target.id.slice(1));
+  if(e.target.id[0]==='l')return postpone(item,e.target);
+  editing=item;
+  $('ename').value=editing.name;$('efreq').value=editing.weekdays?'days':editing.freq;setDays('edays',editing.weekdays??[]);
+  $('egone').checked=editing.dismiss;showBox('efreq','egone','edays');$('eat').value=editing.at??'';$('edit').showModal();
+};
+$('add').onsubmit=async e=>{
+  e.preventDefault();
+  const name=$('new').value;
+  if(name.trim()&&await call('POST','',{name,...repeat('rep','gone','days')})&&$('new').value===name){$('new').value=$('at').value='';$('gone').checked=false}
+};
+$('editform').onsubmit=async e=>{
+  e.preventDefault();
+  const name=$('ename').value;
+  $('edit').close();
+  if(name.trim()&&!await call('PATCH','/'+editing.id,{name,...repeat('efreq','egone','edays')}))$('edit').showModal(); // keeps what was typed
+};
+$('cancel').onclick=()=>$('edit').close();
+$('del').onclick=()=>{if(confirm(`Delete "${editing.name}"? This can't be undone.`)){$('edit').close();call('DELETE','/'+editing.id)}};
+
+// Sends settings when given a body, otherwise reads them. Saving can take a few seconds because each value is tried first.
+let loaded=false; // until then the fields don't show what is saved, so they may not be saved either
+async function settings(body){
+  if(body&&!loaded){if(await settings()){if(step===2)$('zone').value=here;$('smsg').textContent='Your settings have only just loaded. Check them, then press the button again.'}return false}
+  if(!body)loaded=false;
+  const buttons=$('settingsform').querySelectorAll('button');
+  $('smsg').textContent=body?'Checking':'';
+  buttons.forEach(b=>b.disabled=!!body);
+  try{
+    const r=await fetch('/api/settings',{method:body?'POST':'GET',headers:body&&{'Content-Type':'application/json'},body:body&&JSON.stringify(body),signal:AbortSignal.timeout(60000)});
+    const s=await r.json();
+    if(!r.ok){$('smsg').textContent=s.error;return false}
+    showCalendars(s);showMaps(s);$('clk').value=s.clock;showZones(s.zone);$('version').textContent=`Wallminder ${s.version}.`;
+    $('home').value=s.home;$('gkey').value='';
+    $('gkey').placeholder=s.google_key?'Saved. Paste a new one to replace it':'Paste your key';
+    $('nokey').hidden=!s.google_key;$('smsg').textContent=body?s.found?`Saved. Your home was found as ${s.found}. If that's wrong, correct the address and save again.`:'Saved':'';
+    loaded=true;
+    return s;
+  }catch{$('smsg').textContent="Can't reach the server. Check your connection and try again.";return false}
+  finally{buttons.forEach(b=>b.disabled=false)}
+}
+// The time zone decides when a day ends, so it is the board's and not the browser's.
+const here=Intl.DateTimeFormat().resolvedOptions().timeZone;
+function showZones(zone){
+  const all=[...new Set([...Intl.supportedValuesOf('timeZone'),here,'UTC',zone].filter(Boolean))].sort();
+  $('zone').innerHTML=(zone?'':'<option value="">The same as the server</option>')+all.map(z=>`<option value="${esc(z)}">${esc(z.replaceAll('_',' '))}</option>`).join('');
+  $('zone').value=zone;
+}
+const when=()=>({clock:$('clk').value,...($('zone').value&&{zone:$('zone').value})});
+
+// The first visit goes through the most important settings one at a time.
+let step=0, secret=''; // secret: for an authenticator app that is being added
+const forget=()=>{$('gkey').value=$('link').value=$('apass').value=$('ssecret').value=$('newpass').value=$('dpass').value=$('wpass').value=$('bpass').value=$('mnew').value=$('mpass').value=$('ssopass').value=$('tpass').value=$('tcode').value=$('ouser').value=$('otoken').value=$('lmsg').textContent=$('amsg').textContent=$('code').innerHTML=$('tscan').innerHTML=$('spare').innerHTML='';secret=''}; // secrets don't stay on the screen
+// Shows one section of Settings. On a phone it takes the place of the list, unless `list` keeps that.
+let tab='theme';
+function section(name,list){
+  tab=name;forget();
+  $('settings').classList.toggle('picked',!list);
+  document.querySelectorAll('#settings section').forEach(d=>d.classList.toggle('on',d.dataset.tab===name));
+  $('tabs').querySelectorAll('button').forEach(b=>b.value===name?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'));
+  $('sacts').hidden=!values[name];$('smsg').textContent='';$('settingsform').scrollTop=0;
+  if(name==='devices')ask('/api/access').then(showAccess);
+  if(name==='alerts')alerts();
+  if(name==='pookie')showPookie();
+}
+$('tabs').onclick=e=>{if(e.target.value){section(e.target.value);if($('tabs').offsetWidth===0)$('sback').focus()}};
+$('sback').onclick=()=>{section(tab,true);$('tabs').querySelector('[aria-current]').focus()};
+$('sclose').onclick=()=>$('settings').close();
+// What Save sends in each section that has it.
+const values={clock:()=>when(),home:()=>({home:$('home').value,...mapValues(),...($('gkey').value.trim()&&{google_key:$('gkey').value.trim()})})};
+const steps={1:'Password',2:'Clock and time zone',3:'Home address',4:'Calendars',5:'Theme',6:'Your phone'}, last=6;
+function wizard(n){
+  step=n;
+  $('settings').classList.toggle('wizard',!!n);
+  document.querySelectorAll('#settings section').forEach(d=>d.classList.toggle('on',+d.dataset.step===n));
+  $('settings').classList.remove('picked');$('sh').textContent=n?`Step ${n} of ${last}: ${steps[n]}`:'Settings';
+  $('smsg').textContent='';$('wback').hidden=n===1;$('wskip').hidden=n<3||n===last;$('wnext').textContent=n===last?'Finish':'Next';$('settingsform').scrollTop=0;
+  $('phone').innerHTML='';if(n===6)addPhone();
+}
+const addPhone=async()=>{$('wpassbox').hidden=!($('smsg').textContent=await invite($('phone'),false,$('wpass').value))}; // the board only asks if the setup took over an hour or it was restarted
+$('again').onclick=addPhone;
+async function next(){
+  if(step===1&&$('newpass').value){
+    const s=await ask('/api/setup',{password:$('newpass').value});
+    if(s.error)return $('smsg').textContent=s.error;
+    $('newpass').value='';
+  }
+  if(step===2){
+    if(!await settings(when()))return;
+    typed.forEach(([id,value])=>$(id).value=value);typed=[];mapChoice();
+  }
+  if(step===3){
+    const s=await settings(values.home());
+    if(!s)return;
+    if(s.found)return $('smsg').textContent=`Found: ${s.found}. If that's your home, press Next. If not, correct the address and press Next to check again.`;
+  }
+  step<last?wizard(step+1):$('settings').close();
+}
+let typed=[]; // step 3 as it was left with Back, since saving step 2 fills it in again from the server
+$('wback').onclick=()=>{
+  if(step===3)typed=['home','gkey','finder','finderurl','router','routerurl'].map(id=>[id,$(id).value]);
+  wizard(step-1);
+};
+$('wskip').onclick=()=>wizard(step+1);
+$('settings').onclose=()=>{if(!$('settings').open){wizard(0);forget();poll()}}; // it may be open again by now
+
+let servers=[], leftOut=[];
+// One at a time, in the order they were asked. Otherwise a save and what is pressed right after it could overtake each other.
+const inLine=f=>{let last=Promise.resolve();return (...a)=>{const at=edits, go=()=>f(at,...a);return last=last.then(go,go)}};
+// How often someone changed something. An answer to a question from before the last change doesn't fill in the fields any more.
+let edits=0;
+const fill=(id,value)=>{if(document.activeElement!==$(id))$(id).value=value};
+const backups=inLine(async(asked,url='/api/backup/about',body,said='')=>{
+  $('bmsg').textContent=body?'Working on it':'';
+  let s;
+  if(body instanceof Blob){
+    try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body,signal:AbortSignal.timeout(90000)});s=await r.json();if(r.status===401)door()}
+    catch{s={error:"Can't reach the server. Check your connection and try again."}}
+  }else s=await ask(url,body);
+  if(s.files){
+    if(asked===edits){$('bevery').value=s.every;fill('bat',s.at);fill('bkeep',s.keep);$('bplan').hidden=s.every==='off'}
+    $('bsays').textContent=s.error?`The last backup didn't work: ${s.error}.`:s.ok?`Last backup: ${days(s.ok,Date.now())?new Date(s.ok).toLocaleDateString([],{month:'long',day:'numeric'}):'today'} at ${at(s.ok)}.`:s.every==='off'?'No backups are made.':'No backup has been made yet.';
+    $('bwhere').textContent=`Copies go to ${s.folder}. `+(s.apart?'That is another disk than the board\'s own.':'They are on the same computer as the board, so if it dies, they are lost too. Connect a USB drive or storage box, or download a backup now and then.');
+    $('copies').innerHTML=s.files.map(f=>`<li><span>${esc(f)}</span><button type="button" value="${esc(f)}" aria-label="Restore ${esc(f)}">Restore</button><button type="button" value="${esc(f)}" class="get" aria-label="Download ${esc(f)}">Download</button></li>`).join('');
+  }
+  servers=s.servers??[];leftOut=s.left_out??[];$('bmsg').textContent=s.files?said:s.error;
+  if(body)$('bmsg').scrollIntoView({block:'nearest'});
+  return !!s.files;
+});
+// Saves what changes in `box`. A time changes with every digit someone types, so that waits until they stop, leave it or click something.
+function saves(box,save){
+  let wait;
+  const now=()=>{clearTimeout(wait);wait=0;save()};
+  box.addEventListener('change',e=>{edits++;if(e.target.type!=='time')return now();clearTimeout(wait);wait=setTimeout(now,600)});
+  for(const e of ['focusout','click'])addEventListener(e,()=>{if(wait)now()},true); // before what was clicked does its work
+}
+const saveBackups=()=>{
+  $('bplan').hidden=$('bevery').value==='off';
+  if($('bat').value&&$('bkeep').value)backups('/api/backup',{every:$('bevery').value,at:$('bat').value,keep:+$('bkeep').value},'Saved');
+};
+saves($('bevery'),saveBackups);saves($('bplan'),saveBackups);
+$('bnow').onclick=async()=>{if(await backups('/api/backup/now',{},'Backed up'))poll();else{const m=$('bmsg').textContent;await backups();$('bmsg').textContent=m}};
+const restore=async(name,body)=>{
+  if(confirm(`Restore ${name}? It replaces every chore and setting on this board.`)&&await backups('/api/restore',body,'Restored. Calendars show up in a few seconds.')){if(servers.length)$('bmsg').textContent+=` This backup uses these servers, so check that you know them: ${servers.join(', ')}.`;if(leftOut.length)$('bmsg').textContent+=` These settings didn't look right and were left out: ${leftOut.join(', ')}.`;settings();call('GET');setTimeout(poll,4000)}
+};
+const download=async copy=>{
+  $('bmsg').textContent='Working on it';
+  try{
+    const r=await fetch('/api/backup/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({copy,password:$('bpass').value}),signal:AbortSignal.timeout(90000)});
+    if(!r.ok)return $('bmsg').textContent=(await r.json()).error;
+    $('bpass').value='';
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(await r.blob());a.download=r.headers.get('Content-Disposition').match(/"(.+)"/)[1];a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    $('bmsg').textContent='Your browser is saving the file. Keep it private.';
+  }catch{$('bmsg').textContent="Can't reach the server. Check your connection and try again."}
+};
+$('bget').onclick=()=>download(null);
+$('copies').onclick=e=>{if(e.target.className==='get')download(e.target.value);else if(e.target.tagName==='BUTTON')restore(e.target.value,{copy:e.target.value})};
+$('brestore').onclick=()=>{const f=$('bfile').files[0];if(f)restore(f.name,f);else $('bmsg').textContent='Choose a file first'};
+
+const own=v=>v.includes('://');
+function showMaps(s){
+  for(const n of ['finder','router']){$(n).value=own(s[n])?'own':s[n];$(n+'url').value=own(s[n])?s[n]:''}
+  mapChoice();
+}
+const mapChoice=$('finder').onchange=$('router').onchange=()=>{
+  const f=$('finder').value;
+  $('finderurl').hidden=f!=='own';$('routerurl').hidden=$('router').value!=='own';$('routing').hidden=f==='google'||f==='off';
+  const about=(url,words)=>`<a href="${url}" target="_blank" rel="noreferrer">${words}</a>`;
+  const only="It also sees your home's internet address, as every website does. The board sends nothing else about you: no name, no account and no event title.";
+  $('findersays').innerHTML={'':`The US Census Bureau gets your home address and the street addresses of your own events, to find them on the map. ${only} ${about('https://geocoding.geo.census.gov/','About its address finder')}`,
+    google:'Google gets the street addresses of your home and your own events, and works out the drive too. It knows whose key it is. It counts toward what your key may ask for.',
+    own:`Nominatim is free software that finds addresses on OpenStreetMap's map. It takes a strong server of your own. That server gets the street addresses of your home and your own events, and nobody else does. ${about('https://nominatim.org/','What Nominatim is')} · ${about('https://nominatim.org/release-docs/latest/admin/Installation/','How to install it')}`,
+    off:'No address leaves the board. You set travel times by hand.'}[f];
+  $('routersays').innerHTML={'':`This server is run by FOSSGIS, a German OpenStreetMap association. For each drive it gets two points on the map: your home and the event. It never gets the written address. ${only} It says that it keeps requests in a log. ${about('https://routing.openstreetmap.de/about.html','About this server')}`,
+    own:`OSRM is free software that works out drives on OpenStreetMap's map. Your own server gets the points on the map, and nobody else does. ${about('https://project-osrm.org/','What OSRM is')} · ${about('https://github.com/Project-OSRM/osrm-backend#readme','How to install it')}`,
+    off:'No drive is worked out. You set travel times by hand.'}[$('router').value];
+};
+const mapValues=()=>({finder:$('finder').value==='own'?$('finderurl').value:$('finder').value,router:$('router').value==='own'?$('routerurl').value:$('router').value});
+const mine=(id,name,is)=>`<select id="${id}" aria-label="Whose is ${esc(name)}?"><option value="mine" ${is?'selected':''}>Mine</option><option value="theirs" ${is?'':'selected'}>Someone else's</option></select>`;
+const trouble=c=>`${c.ok?'':"<small>Couldn't be read last time, so it may be out of date</small>"}${c.skipped?`<small>${c.skipped} event${c.skipped>1?'s':''} couldn't be read</small>`:''}`;
+let keys=[]; // the calendars of the accounts, in the order shown
+const showCalendars=s=>{
+  keys=s.accounts.flatMap(a=>a.calendars.map(c=>c.key));
+  $('accounts').innerHTML=s.accounts.map(a=>`<li><span>${esc(a.user)}<small>${esc(a.server)}${a.env?', set in the .env file':''}</small>${trouble(a)}</span>${a.env?'':`<button type="button" id="a${+a.id}" aria-label="Remove ${esc(a.user)}">Remove</button>`}${a.calendars.map(c=>`<label class="cal"><span>${esc(c.name)}</span>${mine('k'+keys.indexOf(c.key),c.name,c.mine)}</label>`).join('')}</li>`).join('');
+  $('links').innerHTML=s.calendars.map(c=>`<li><span>${esc(c.name)}${trouble(c)}</span>${mine('w'+(+c.id),c.name,c.mine)}<button type="button" id="c${+c.id}" aria-label="Remove ${esc(c.name)}">Remove</button><label class="gone" ${c.mine?'':'hidden'}><input type="checkbox" id="t${+c.id}" aria-label="Check travel times for ${esc(c.name)}" ${c.travel?'checked':''}> Check travel times</label></li>`).join('');
+};
+async function links(url,body,said){
+  $('addlink').disabled=$('addaccount').disabled=true;$('lmsg').textContent='Checking';
+  try{
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(90000)});
+    const s=await r.json();
+    if(!r.ok){$('lmsg').textContent=s.error;return false}
+    const focus=document.activeElement?.id;
+    showCalendars(s);$(focus)?.focus();
+    $('lmsg').textContent=said;
+    setTimeout(poll,4000);
+    return true;
+  }catch{$('lmsg').textContent="Can't reach the server. Check your connection and try again.";return false}
+  finally{$('addlink').disabled=$('addaccount').disabled=false}
+}
+$('addlink').onclick=async()=>{
+  if($('link').value.trim()&&await links('/api/calendars',{url:$('link').value,travel:$('linktravel').checked,mine:$('linkwhose').value==='mine'},'Added. Its events show up in a few seconds.')){$('link').value='';$('linktravel').checked=true;$('linkwhose').value='mine'}
+};
+const kinds={fastmail:"Make an app password in Fastmail's settings, under Privacy & Security, and let it reach only calendars.",
+  icloud:'Your Apple Account email. Make an app-specific password at account.apple.com, under Sign-In and Security.',
+  nextcloud:"The address you open Nextcloud with. Make an app password in Nextcloud's settings, under Security.",other:'The CalDAV address your calendar service gives you.'};
+const kind=$('akind').onchange=()=>{const k=$('akind').value;$('asays').textContent=kinds[k];$('aurl').hidden=k==='fastmail'||k==='icloud'};
+kind();
+$('addaccount').onclick=async()=>{
+  if(await links('/api/accounts',{kind:$('akind').value,url:$('aurl').value,user:$('auser').value,password:$('apass').value},'Added. Choose whose each calendar is.'))$('aurl').value=$('auser').value=$('apass').value='';
+};
+for(const [box,button] of [['link','addlink'],['aurl','addaccount'],['auser','addaccount'],['apass','addaccount']])
+  $(box).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$(button).click()}}; // not Save
+$('links').onchange=async e=>{
+  const box=e.target, id=+box.id.slice(1), travels=box.type==='checkbox';
+  if(!await links('/api/calendars',travels?{id,travel:box.checked}:{id,mine:box.value==='mine'},'Saved'))travels?box.checked=!box.checked:box.value=box.value==='mine'?'theirs':'mine';
+};
+$('accounts').onchange=async e=>{const box=e.target;if(!await links('/api/accounts',{calendar:keys[+box.id.slice(1)],mine:box.value==='mine'},'Saved'))box.value=box.value==='mine'?'theirs':'mine'};
+$('links').onclick=$('accounts').onclick=e=>{
+  if(e.target.tagName==='BUTTON'&&confirm(`${e.target.getAttribute('aria-label')}? Its events leave the board.`))links(e.target.id[0]==='a'?'/api/accounts':'/api/calendars',{remove:+e.target.id.slice(1)},'Removed');
+};
+function showChecked(){
+  $('checker').hidden=cal.state==='off';
+  $('checked').textContent=!cal.checked?'The calendar is being checked for the first time.':cal.state==='error'||cal.old?`Tried at ${at(cal.checked)}, but something went wrong.`:`Calendar checked at ${at(cal.checked)}.`;
+}
+// Themes: add one to themes.json and it shows up here and in the apps.
+const paint=t=>{
+  const css=Object.fromEntries(Object.keys(t.light).map(k=>['--'+k,`light-dark(${t.light[k]},${t.dark[k]})`]));
+  for(const k in css)document.documentElement.style.setProperty(k,css[k]);
+  if(!tv)try{localStorage.theme=JSON.stringify({id:t.id,css})}catch{} // private windows may refuse
+};
+fetch('/themes.json').then(r=>r.json()).then(themes=>{
+  let id=tvTheme;try{id??=JSON.parse(localStorage.theme).id}catch{}
+  const now=themes.find(t=>t.id===id)??themes[0];
+  if(id)paint(now);
+  $('themes').insertAdjacentHTML('beforeend',themes.map(t=>
+    `<label><input type="radio" name="theme" value="${t.id}" ${t===now?'checked':''}><i style="background:linear-gradient(90deg,light-dark(${t.light.bg},${t.dark.bg}) 50%,light-dark(${t.light.sun},${t.dark.sun}) 50%)"></i>${esc(t.name)}</label>`).join(''));
+  $('themes').hidden=false;
+  $('themes').onchange=e=>paint(themes.find(t=>t.id===e.target.value));
+}).catch(()=>{});
+// Light or dark, for this device only, like the theme. A wall TV is always dark.
+try{const l=document.querySelector(`#look [value="${localStorage.look??''}"]`);if(l)l.checked=true}catch{}
+$('look').onchange=e=>{
+  if(!tv)document.documentElement.style.colorScheme=e.target.value;
+  try{localStorage.look=e.target.value}catch{} // private windows may refuse
+};
+$('noallday').onchange=e=>calendar('/api/all-day',{hide:e.target.checked});
+$('opensettings').onclick=()=>{wizard(0);section(tab,true);$('settings').showModal();showChecked();settings();backups()};
+$('checknow').onclick=async()=>{
+  const before=cal.checked;
+  $('checknow').disabled=true;$('checked').textContent='Checking';
+  await calendar('/api/refresh',{});
+  for(let i=0;i<30&&!unsaved&&cal.checked===before;i++){await new Promise(r=>setTimeout(r,1000));await calendar('/api/calendar')}
+  showChecked();
+  if(cal.checked===before)$('checked').textContent="That's taking too long. It keeps trying by itself.";
+  $('checknow').disabled=false;
+};
+$('settingsform').onsubmit=async e=>{
+  e.preventDefault();
+  if(step)return next();
+  if(values[tab]&&await settings(values[tab]()))setTimeout(poll,4000);
+};
+$('nokey').onclick=()=>settings({google_key:''});
+
+// Signing in. A TV only gets the box for a code, since that is all it needs.
+const ask=async(url,body,method=body?'POST':'GET')=>{
+  try{
+    const r=await fetch(url,{method,headers:body&&{'Content-Type':'application/json'},body:body&&JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+    const s=await r.json();
+    if(r.status===401)door();
+    return r.ok?s:{error:s.error};
+  }catch{return {error:"Can't reach the server. Check your connection and try again."}}
+};
+// The code from a scanned QR code. It comes after a #, so it never reaches a log, and it leaves the address right away.
+// It is only used once someone presses a button, so that a later version can also offer to open the iPhone app with it.
+let scanned=location.hash.match(/^#join=(\d+)$/)?.[1];
+if(scanned)history.replaceState(null,'','/');
+async function door(){
+  const s=await ask('/api/session');
+  if(s.error)return; // the board keeps trying by itself
+  $('open').hidden=!s.readable;
+  if(s.role==='look'&&!tv)return location.hash='tv'; // it can't change anything, so it gets the view without buttons
+  const out=!s.role;
+  document.querySelector('main').hidden=out;$('door').hidden=!out;
+  if(!out)return;
+  if(items)return location.reload(); // so nothing of the board stays in the page
+  $('dh').textContent=document.title;
+  $('scanform').hidden=!scanned||s.setup;
+  $('setupform').hidden=!s.setup||!!tv;$('passform').hidden=s.setup||!s.password||!!tv||!!scanned;$('codeform').hidden=s.setup&&!tv||!!scanned;
+  $('sso').hidden=!s.sso||!!tv||!!scanned;if(s.sso){$('sso').href=s.sso.start;$('sso').textContent='Sign in with '+s.sso.name}
+}
+const enter=(form,url,body)=>$(form).onsubmit=async e=>{
+  e.preventDefault();
+  const button=e.target.querySelector('button');
+  button.disabled=true;$('dmsg').textContent='';
+  const s=await ask(url,body());
+  button.disabled=false;
+  if(s.code){$('six').hidden=false;$('scode6').required=true;return $('scode6').focus()}
+  if(s.error){
+    if(form==='scanform'){scanned='';door()} // the other ways in show up
+    return $('dmsg').textContent=s.error;
+  }
+  e.target.reset();$('six').hidden=true;$('scode6').required=false;await door();poll();
+  if(form==='setupform'){
+    $('settings').showModal();wizard(2);
+    if(await settings()&&$('zone').value!==here)$('zone').value=here;
+  }
+};
+enter('setupform','/api/setup',()=>({code:$('scode').value,name:$('suser').value,password:$('spass').value}));
+enter('passform','/api/login',()=>({name:$('user').value,password:$('pass').value,...(!$('six').hidden&&{code:$('scode6').value})}));
+enter('scanform','/api/join',()=>({code:scanned}));
+enter('codeform','/api/join',()=>({code:$('dcode').value}));
+
+const names=id=>$(id).value.split(',').map(v=>v.trim()).filter(Boolean);
+const redirect=()=>$('redirect').textContent=$('sboard').value.trim()+'/api/sso/callback';
+function showAccess(s,said=''){
+  $('amsg').textContent=s.error??said;
+  if(s.error||said)$('amsg').scrollIntoView({block:'nearest'});
+  if(s.error)return false;
+  $('devices').innerHTML=s.devices.map(d=>`<li><span>${esc(d.name)}<small>${d.this?'This device':`Last seen ${days(d.seen,Date.now())?new Date(d.seen).toLocaleDateString([],{month:'short',day:'numeric'}):'today at '+at(d.seen)}`}${d.look?', only looks':''}</small></span>${d.this?'':`<button type="button" id="d${d.id}" aria-label="Remove ${esc(d.name)}">Remove</button>`}</li>`).join('');
+  const {name,authenticator:on,left}=s.account;
+  $('mname').value=name;$('dpass').value=$('mnew').value=$('mpass').value=$('ssopass').value=$('tpass').value=$('tcode').value=$('tscan').innerHTML=secret='';
+  $('proxysays').hidden=!s.proxy;$('proxysays').textContent=s.proxy?`You came in through a proxy that the board doesn't know, so it can't tell visitors apart, and a stranger's wrong passwords can keep you out too. If the proxy is yours, add PROXY: ${s.proxy} to compose.yaml and run docker compose up -d.`:'';
+  $('tstate').textContent=on?'On':'Off';$('tstart').hidden=on;$('tform').hidden=!on;$('tcodebox').hidden=on;$('tsave').textContent=on?'Turn off':'Turn on';
+  $('tsays').textContent=s.spare?.length?"It's on. Save these recovery codes now, somewhere other than on your phone. They won't be shown again. Each one gets you in once if you lose your phone.":
+    on?`After your password, the board asks for a code from the app. ${left===1?'1 recovery code is':left+' recovery codes are'} left. For new ones, turn it off and on again.`:
+    'Optional, and recommended for a board on the internet. After your password, the board then also asks for a code from an app on your phone, so a stolen password alone is no use.';
+  $('spare').innerHTML=(s.spare??[]).map(c=>`<li>${esc(c)}</li>`).join('');
+  $('sname').value=s.sso?.name??'';$('saddress').value=s.sso?.address??'';$('sboard').value=s.sso?.board??location.origin;$('sclient').value=s.sso?.client??'';
+  $('speople').value=s.sso?.people.join(', ')??'';$('sgroups').value=s.sso?.groups.join(', ')??'';
+  $('ssecret').value='';$('ssecret').placeholder=s.sso?'Saved. Paste a new one to replace it':'';
+  $('ssodel').hidden=!s.sso;$('passon').checked=s.password;$('passon').parentElement.hidden=!s.sso;redirect();
+  return true;
+}
+$('sboard').oninput=redirect;
+const drawn=text=>{
+  const rows=qr(text), side=rows&&rows.length+8;
+  return rows?`<svg viewBox="0 0 ${side} ${side}" role="img" aria-label="QR code" shape-rendering="crispEdges"><path d="${rows.flatMap((row,y)=>row.map((dark,x)=>dark?`M${x+4} ${y+4}h1v1h-1z`:'')).join('')}"/></svg>`:'';
+};
+// Makes a code for another device and shows it in the box, for a phone also as a QR code. Returns what went wrong.
+async function invite(box,look,password){
+  const s=await ask('/api/code',{look,...(password&&{password})});
+  box.innerHTML='';
+  if(s.error)return s.error;
+  $('dpass').value=$('wpass').value='';
+  if(box.id==='phone'&&step!==6)return ''; // gone on meanwhile
+  const only=/^(localhost|127\.|\[::1)/.test(location.hostname); // an address that no other device can open
+  const path='/'+(look?'#tv':''), number=box.id+'number', code=`<b class="code">${esc(s.code)}</b> It works once, for ${s.minutes} minutes.`;
+  const show=origin=>{
+    const picture=look||!origin?'':drawn(`${origin}/#join=${s.code.replace(' ','')}`);
+    box.lastElementChild.innerHTML=picture+`<p>${look?'On the TV':picture?'Or in any browser':'On the new device'}, open ${origin?esc(origin)+path:`this computer's number address, such as http://192.168.1.20:${location.port||80}${path},`} and enter ${code}</p>`+(look?'':'<p>The new device has to be able to reach that address. At home, it has to be on the same Wi-Fi or on Tailscale.</p>');
+  };
+  box.innerHTML=(only&&!look?`<label for="${number}">This computer's number address</label><input id="${number}" inputmode="decimal" autocomplete="off" placeholder="192.168.1.20"><p>You opened the board on its own computer, so type the address that a phone can reach. To find it, run <b>ipconfig</b> on Windows or <b>hostname -I</b> on Linux. On a Mac, look in System Settings under Network.</p>`:'')+'<div role="status"></div>';
+  show(only?'':location.origin);
+  if(only&&!look)$(number).oninput=e=>{
+    const [,host,port]=e.target.value.trim().match(/^(?:http:\/\/)?((?!127\.)\d{1,3}(?:\.\d{1,3}){3})(?::(\d+))?\/?$/)??[];
+    show(host?`http://${host}:${port??(location.port||80)}`:'');
+  };
+  return '';
+}
+const inviteHere=look=>async()=>$('amsg').textContent=await invite($('code'),look,look?undefined:$('dpass').value);
+$('addphone').onclick=inviteHere(false);$('addtv').onclick=inviteHere(true);
+$('devices').onclick=async e=>{
+  if(e.target.tagName==='BUTTON'&&confirm(`${e.target.getAttribute('aria-label')}? It is signed out right away. Anyone who knows the password can still sign in again, so if it was stolen, change the password too.`))showAccess(await ask('/api/devices/'+e.target.id.slice(1),{password:$('dpass').value},'DELETE'));
+};
+$('msave').onclick=async()=>showAccess(await ask('/api/account',{name:$('mname').value,new:$('mnew').value,password:$('mpass').value,others:$('mothers').checked}),'Saved');
+$('tstart').onclick=()=>{
+  secret=[...crypto.getRandomValues(new Uint8Array(32))].map(n=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[n&31]).join('');
+  const label=name=>`otpauth://totp/Wallminder${name}?secret=${secret}&issuer=Wallminder`;
+  $('tscan').innerHTML='<p>Scan this with an authenticator app, such as Ente Auth, Aegis or the one in your password manager.</p>'+
+    (drawn(label(':'+encodeURIComponent($('mname').value)))||drawn(label('')))+`<p>Or type this key in the app: <b>${secret.match(/..../g).join(' ')}</b></p>`;
+  $('tstart').hidden=true;$('tform').hidden=false;$('tcode').focus();
+};
+$('tsave').onclick=async()=>{
+  const off=$('tstart').hidden&&!secret, password=$('tpass').value;
+  if(showAccess(await ask('/api/authenticator',off?{off,password}:{secret,code:$('tcode').value,password}),off?'Turned off':''))$('tsays').scrollIntoView({block:'nearest'});
+  if($('spare').innerHTML&&!$('spare').offsetParent)alert('Save these recovery codes now. Each one gets you in once if you lose your phone:\n\n'+[...$('spare').children].map(c=>c.textContent).join('\n')); // Settings was closed meanwhile
+};
+for(const [box,button] of [['mebox','msave'],['tform','tsave'],['wpassbox','again']])$(box).onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$(button).click()}};
+$('ssosave').onclick=async()=>{
+  $('amsg').textContent='Checking';
+  const saved=$('ssecret').value.trim();
+  showAccess(await ask('/api/sso',{name:$('sname').value,address:$('saddress').value,board:$('sboard').value.trim().replace(/\/+$/,''),client:$('sclient').value,...(saved&&{secret:saved}),people:names('speople'),groups:names('sgroups'),password:$('ssopass').value}),'Saved');
+};
+$('ssodel').onclick=async()=>{if(confirm('Remove this way to sign in? The password works again.'))showAccess(await ask('/api/sso',{off:true,password:$('ssopass').value}),'Removed')};
+$('passon').onchange=async e=>{if(!showAccess(await ask('/api/password',{on:e.target.checked,password:$('ssopass').value}),'Saved'))e.target.checked=!e.target.checked};
+$('signout').onclick=async()=>{const s=await ask('/api/logout',{});if(s.error)$('amsg').textContent=s.error;else door()};
+// Alerts. A browser only allows them over https, and an iPhone only for a board on its Home Screen.
+let alertKey='';
+const subscribed=async()=>(await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
+const services={n:'ntfy',o:'pushover',h:'hass'};
+for(const [p,what] of Object.entries({p:'alerts',n:'ntfy alerts',o:'Pushover alerts',h:'Home Assistant alerts'}))$(p+'form').innerHTML=`<label class="gone"><input type="checkbox" id="${p}leave" checked> When it's time to leave</label>
+  <label class="gone"><input type="checkbox" id="${p}chores" checked> When a chore's part of the day starts</label>
+  <label class="gone"><input type="checkbox" id="${p}left"> What's left today, at <input type="time" id="${p}at" value="18:00" aria-label="Time for what's left today"></label>
+  <div class="acts"><button class="btn main" type="button" id="${p}on">Turn on ${what}</button><button class="btn" type="button" id="${p}test">Send a test</button><button class="btn" type="button" id="${p}off">Turn off</button></div>
+  <p class="says" id="${p}says" role="status"></p>`;
+const choice=p=>({leave:$(p+'leave').checked,chores:$(p+'chores').checked,left:$(p+'left').checked&&$(p+'at').value||null});
+const whole=p=>!$(p+'left').checked||$(p+'at').value; // a time is empty while someone types it
+const cant=()=>!isSecureContext?'Your browser only allows this when the address starts with https://. <a href="https://github.com/austincnunn/wallminder/blob/main/docs/away.md#get-an-https-address" target="_blank" rel="noreferrer">How to get such an address</a>'
+  :'PushManager' in window?Notification.permission==='denied'?"Alerts are blocked for this board. Allow them in your browser's or phone's settings, then open this again.":''
+  :/iPhone|iPad|Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1&&!navigator.standalone?'On an iPhone or iPad, first put the board on your Home Screen: press Share, then "Add to Home Screen". Then open it from there.':"This browser can't show alerts.";
+function showAlerts(s,box,said,current){
+  if(s.error){$(box).textContent=s.error;return false}
+  alertKey=s.key;
+  const why=cant();
+  for(const [p,c] of [['p',s.here],...Object.entries(services).map(([p,name])=>[p,s[name]?.choice])]){
+    if(c&&current){$(p+'leave').checked=c.leave;$(p+'chores').checked=c.chores;$(p+'left').checked=!!c.left;if(c.left)fill(p+'at',c.left)}
+    $(p+'on').hidden=!!c;$(p+'test').hidden=$(p+'off').hidden=!c;$(p+'state').textContent=c?'On':'Off';$(p+'says').textContent='';
+  }
+  $('pon').disabled=!!why;if(!s.here)$('psays').innerHTML=why;
+  $('nhow').hidden=!s.ntfy;
+  if(s.ntfy){if(current)fill('nserver',s.ntfy.server);$('ntopic').textContent=s.ntfy.topic;$('nother').hidden=s.ntfy.server==='https://ntfy.sh'}
+  if(current){fill('ouser','');fill('otoken','')}$('ouser').placeholder=$('otoken').placeholder=s.pushover?'Saved. Leave empty to keep it':'';
+  const [,at,id]=s.hass?.url.match(/^(https?:\/\/[^/]+)\/api\/webhook\/([\w-]+)$/)??[];
+  $('hhow').hidden=!id;
+  if(s.hass&&current)fill('hserver',at??s.hass.url);
+  if(id)$('hyaml').textContent=`alias: Wallminder alerts
+triggers:
+  - trigger: webhook
+    webhook_id: "${id}"
+    allowed_methods:
+      - POST
+    local_only: true
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: "{{ trigger.json.title }}"
+      message: "{{ trigger.json.message }}"
+mode: queued`;
+  if(said)$(box).textContent=said;
+  return true;
+}
+const tell=inLine(async(asked,path,body,box,said)=>{
+  $(box).textContent='Working on it';
+  const subscription=await subscribed();
+  return showAlerts(await ask('/api/alerts'+path,{endpoint:subscription?.endpoint??null,subscription,...body}),box,said,asked===edits);
+});
+const alerts=()=>tell('',{},'psays','');
+$('pon').onclick=async()=>{
+  const allowed=Notification.requestPermission(); // right away, or an iPhone doesn't count it as a press
+  $('psays').textContent='Working on it';
+  if(await allowed!=='granted')return $('psays').innerHTML=cant()||'Your browser asked, and alerts were not allowed. Press the button to try again.';
+  try{
+    await navigator.serviceWorker.register('/sw.js');
+    const {pushManager}=await navigator.serviceWorker.ready;
+    await (await pushManager.getSubscription())?.unsubscribe(); // it may be for an older key
+    await pushManager.subscribe({userVisibleOnly:true,applicationServerKey:alertKey});
+    await tell('/device',choice('p'),'psays','Alerts are on for this device. Send a test to see one.');
+  }catch{$('psays').textContent="Your browser couldn't set this up. Some browsers have alerts turned off, so look in its settings, or use one of the other ways below."}
+};
+$('poff').onclick=async()=>{
+  if(await tell('/device',{off:true},'psays','Alerts are off for this device.'))(await subscribed())?.unsubscribe();
+};
+$('ptest').onclick=()=>tell('/test',{},'psays','Sent. It should show up in a few seconds. If not, check that your device allows alerts from this board or browser.');
+const more={n:()=>({server:$('nserver').value}),o:()=>({user:$('ouser').value,token:$('otoken').value}),h:()=>({server:$('hserver').value})};
+const turnedOn={n:'Almost done. Add the channel in the ntfy app, then send a test.',o:'Pushover alerts are on. Send a test to see one.',h:'Almost done. Set up the automation in Home Assistant, then send a test.'};
+const arrives={n:'Sent. It should show up in the ntfy app in a few seconds.',o:'Sent. It should show up in Pushover in a few seconds.',h:"Sent. Home Assistant doesn't tell the board whether an automation started, so check that it did."};
+for(const [p,name] of Object.entries(services)){
+  const on=said=>tell('/'+name,{...more[p](),...choice(p)},p+'says',said);
+  $(p+'on').onclick=()=>on(turnedOn[p]);
+  $(p+'off').onclick=()=>tell('/'+name,{off:true},p+'says','These alerts are off.');
+  $(p+'test').onclick=()=>tell('/test',{to:name},p+'says',arrives[p]);
+  saves($(p+'box'),()=>{if($(p+'on').hidden&&whole(p))on('Saved')}); // while they are on, a change counts right away
+}
+saves($('pbox'),()=>{if($('pon').hidden&&whole('p'))tell('/device',choice('p'),'psays','Saved')});
+const problem=new URLSearchParams(location.search).get('problem');
+if(problem){
+  $('dmsg').textContent={list:"You signed in, but you're not on this board's list. Ask the person who runs it.",wait:'Too many tries. Wait a minute, then try again.'}[problem]??"That sign-in didn't work. Try again, or use the password.";
+  history.replaceState(null,'','/');
+}
+
+document.addEventListener('visibilitychange',poll);
+setInterval(poll,10000);
+render();door().then(poll);
+</script>
+</body>
+</html>

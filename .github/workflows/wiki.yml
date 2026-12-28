@@ -1,0 +1,24 @@
+name: Wiki
+on:
+  push: {branches: [main], paths: ["docs/**", check/wiki.py]}
+  workflow_dispatch:
+permissions: {contents: write}
+concurrency: wiki
+jobs:
+  wiki:
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env: {GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - run: |
+          gh auth setup-git
+          git clone "https://github.com/$GITHUB_REPOSITORY.wiki.git" /tmp/wiki
+          python3 check/wiki.py /tmp/wiki "https://github.com/$GITHUB_REPOSITORY/blob/main"
+          cd /tmp/wiki
+          git add -A
+          git diff --cached --quiet && exit
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Update from docs/"
+          git push

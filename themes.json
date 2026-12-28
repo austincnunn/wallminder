@@ -1,0 +1,20 @@
+[
+  {"id": "coral", "name": "Coral",
+   "light": {"bg": "#ffcfc0", "ink": "#2a1030", "card": "#ffffff", "track": "#f0a48e", "sun": "#f4431f", "on": "#2a1030"},
+   "dark":  {"bg": "#2a1030", "ink": "#ffe6dc", "card": "#3d1c45", "track": "#643569", "sun": "#ff7a52", "on": "#2a1030"}},
+  {"id": "ocean", "name": "Ocean",
+   "light": {"bg": "#c9e6f2", "ink": "#0b2740", "card": "#ffffff", "track": "#8fc3dc", "sun": "#ee6212", "on": "#0b1f33"},
+   "dark":  {"bg": "#0b1f33", "ink": "#dff1fa", "card": "#143350", "track": "#2b5878", "sun": "#ffa04d", "on": "#0b1f33"}},
+  {"id": "forest", "name": "Forest",
+   "light": {"bg": "#d5e8cf", "ink": "#14301f", "card": "#ffffff", "track": "#9cc593", "sun": "#ea580c", "on": "#10241a"},
+   "dark":  {"bg": "#10241a", "ink": "#e3f2dd", "card": "#1b3a2a", "track": "#3b6a4c", "sun": "#ffb13b", "on": "#10241a"}},
+  {"id": "sand", "name": "Sand",
+   "light": {"bg": "#f3e6cf", "ink": "#35260f", "card": "#fffdf8", "track": "#dcc08f", "sun": "#e8590c", "on": "#241a0e"},
+   "dark":  {"bg": "#241a0e", "ink": "#f7ead3", "card": "#3a2b19", "track": "#6b5030", "sun": "#ff8a3d", "on": "#241a0e"}},
+  {"id": "purple", "name": "Purple",
+   "light": {"bg": "#c9b5f0", "ink": "#24124d", "card": "#ffffff", "track": "#a081de", "sun": "#ee6212", "on": "#1a0f3a"},
+   "dark":  {"bg": "#1a0f3a", "ink": "#ece4ff", "card": "#2e1d61", "track": "#5b43a3", "sun": "#ff9a4d", "on": "#1a0f3a"}},
+  {"id": "plain", "name": "Black and white",
+   "light": {"bg": "#f2f2f2", "ink": "#111111", "card": "#ffffff", "track": "#c4c4c4", "sun": "#ea5b0c", "on": "#111111"},
+   "dark":  {"bg": "#000000", "ink": "#f5f5f5", "card": "#1c1c1e", "track": "#48484a", "sun": "#ff8c1a", "on": "#000000"}}
+]

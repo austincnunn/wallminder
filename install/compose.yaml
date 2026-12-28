@@ -1,0 +1,19 @@
+# Wallminder: save this file in a folder of its own, then run: docker compose up -d
+# Your board is then at http://<this computer's number address>:8020. The setup code is in: docker compose logs
+services:
+  board:
+    image: ghcr.io/austincnunn/wallminder:1
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports: ["8020:8020"]
+    volumes:
+      - board-data:/app/data
+      # Keep the scheduled backups on another disk: remove the # below and put your own folder before the colon.
+      # On Linux, first let the board write there: sudo chown 1000 /mnt/usb-drive/wallminder
+      # - /mnt/usb-drive/wallminder:/app/backups
+    # environment:
+    #   HOSTS: board.example.com  # needed to open the board by a name instead of its number address
+    #   PROXY: 172.18.0.1  # needed behind a reverse proxy: its address, which the board shows in Settings
+    restart: unless-stopped
+volumes:
+  board-data:

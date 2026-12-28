@@ -1,0 +1,27 @@
+# What changed
+
+Newest first. The number is the one in Settings, under About.
+
+## 1.0.0, December 2026
+
+The first public version.
+
+- Chores that repeat daily, weekly, monthly or on chosen weekdays, with one thing to do now
+- Calendars from Google, Outlook, iCloud, Fastmail, Nextcloud and others, read only
+- When to leave for the next appointment, with live traffic if you add a Google key
+- Alerts when it's time to leave and when chores are due, in your browser or through ntfy, Pushover or Home Assistant
+- An account with a password, an optional authenticator app with recovery codes, QR codes and short codes for phones and TVs, and signing in with Authelia or a similar service
+- Ready for the internet behind a reverse proxy, with guides for Tailscale Funnel and Cloudflare Tunnel
+- A full sentence under each chore, such as "Evening. Every day."
+- Pookie Mode, which turns the screen red when you skip the same chore too many times. It's off until you turn it on, and you can change what it says
+- A view for a wall TV, vacation mode, and six themes in light or dark
+- Backups by itself, restoring them, and a safety copy before an update changes how they are stored
+
+**Not tried for real yet.** These pass the automatic tests, but nobody has used them on real devices or accounts so far. If you do, please
+[say how it went](CONTRIBUTING.md):
+
+- Adding a phone with a QR code, and an authenticator app
+- Alerts through ntfy, Pushover and Home Assistant, and in most browsers
+- A board on the internet, through Tailscale Funnel, Cloudflare Tunnel or your own reverse proxy
+- Signing in with Authelia or a similar service
+- Installing on Windows

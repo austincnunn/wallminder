@@ -1,0 +1,126 @@
+# For AI helpers
+
+Wallminder is a board for chores, calendars and when to leave, that people run at home. Python, a few packages, SQLite and
+one HTML page. This page is enough to make a small change. People can use it too.
+
+## Rules
+
+- Start a new branch from the newest `main`, named after the change, such as `longer-codes`. If you work for Austin, who runs this project, a small
+  fix can go into `main` without asking once every test passes. Anything bigger needs Austin's yes first. Everyone else: never push to `main`. Commit your
+  work with a short line that says what changed for the person using the board, and why below it if that isn't clear.
+- If someone using the board would notice the change, add a line to the newest version in `CHANGELOG.md`.
+- Never touch a board that someone really uses, or its data. It holds their real list. Use a test copy with made-up chores and events.
+- Wallminder is under the GNU AGPL, version 3 only. Don't copy in code or text from elsewhere unless its license allows that, and then add it to
+  `CREDITS.md`. Keep the source code link in Settings.
+- First use what comes with Python and the browser. A package is fine when it does the job clearly better, above all where a mistake would be a security
+  problem. It must be well reviewed, still maintained, and under a license that fits the AGPL, and it needs ready-made files for Intel, AMD and ARM. Pin it
+  with its hashes in `requirements.txt`, together with every package it needs, and add them to `CREDITS.md`. Don't rewrite a part that works only because a package exists.
+- Never ask for passwords, keys or tokens in chat, and never write them in a file that git keeps.
+- There is also an iPhone and Apple TV app, whose code isn't public. It has its own copy of `themes.json`, the countdown rules in `leave.mjs`, and `PARTS`
+  and `DAY_STARTS` in `app.py`, and the times of alerts in `alerts.py`. If you change one of those, say so in your pull request, so that the app can follow.
+- If the board contacts a new address, or sends something new, add it to `docs/privacy.md`.
+- If words on the screen change, look for them in `docs/` and `README.md`, and change them there too. The guides quote buttons and messages.
+- The pages in `docs/` are also the wiki. Change them here and [never in the wiki itself](#the-wiki-and-releases). They follow the ideas of ASD-STE100,
+  Simplified Technical English: one instruction in a sentence, at most 20 words in a step and 25 elsewhere, active voice, no contractions, and the same word for the same thing.
+- Write the smallest change that does the job, in the style of the code around it. New logic gets a test.
+- Run every test before you say that something is done, and say so if one fails.
+
+## Run a test copy
+
+You need Python 3.14 or later. From this folder, once:
+
+    python3 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements.txt
+
+Then:
+
+    .venv/bin/python check/try.py 8050 8060 127.0.0.1 /tmp/wallminder-try.db
+
+It keeps running until you stop it, so start it in the background if you need the terminal. It has made-up chores and prints a setup code. Open
+<http://127.0.0.1:8050> and enter the code with any name and a password of at least 8 characters. Delete the `.db` file to start over.
+
+- The first number is the board's port. The second one, and the one after it (8060 and 8061), are for pretend services.
+- The pretend sign-in service is the button "Sign in with Pretend service". Sam is on the board's list, the stranger isn't.
+- The pretend calendar account: in Settings, add "Another CalDAV server" with the address `http://127.0.0.1:8061`, user name `jo` and password
+  `test`.
+- Put `READY=1` in front of the command to skip the setup. The first time, it makes an account, and prints its name, its password and a key for checking the API with `curl`. They keep working until you delete the `.db` file. Everyone always has to sign in.
+- If a port is already in use, someone else's program is there. Leave it alone and pick other numbers.
+- `index.html`, `leave.mjs`, `qr.mjs`, `sw.js` and `themes.json` are read again on each visit, so refresh the page to see a change. For the Python files, stop the copy and
+  start it again.
+
+A home address in a test copy sends real questions to the map services. Leave it empty, or use a public building.
+
+## Run the tests
+
+    check/all.sh
+
+It takes about 35 seconds. You should see one line that ends with `OK` for each of the 9 groups in `test_app.py`, and one with `fail 0`. A
+missing line is a failure too. If the app's code is next to this folder, there is also a line `apps: ok`. You need Python 3.14 and Node 22 or later. On Debian and Ubuntu, also install `tzdata-legacy`. It runs these at the same time:
+
+- `.venv/bin/python -m unittest`: the server. One class or test: `.venv/bin/python -m unittest test_app.Board`
+- `node --test`: the countdown rules and the QR code
+
+There are no automatic tests for the page itself, so open it in a test copy, at phone width too.
+
+`check/docker.py` installs, updates and restores a board in Docker. Build the image first with
+`docker build -t ghcr.io/austincnunn/wallminder:1 .`, copy `install/compose.yaml` to an empty folder, and pass that folder, the port in it and any name:
+`python3 check/docker.py /tmp/wm-check 8020 test`. It needs the `docker-compose` command, and it removes the board it made.
+
+## The wiki and releases
+
+GitHub does both by itself, with the files in `.github/workflows/`:
+
+- When a change in `docs/` reaches `main`, `check/wiki.py` makes the wiki again. Never edit the wiki by hand.
+- When a tag such as `v1.0.1` is pushed, it runs the tests, builds the image for Intel, AMD and ARM, and publishes both with the notes from `CHANGELOG.md`.
+  First raise `VERSION` in `app.py` and give that version its own heading in `CHANGELOG.md`. A release needs Austin's yes.
+
+## What is where
+
+| File | What it does |
+| --- | --- |
+| `alerts.py` | What to alert people about and when, and sending it through ntfy, Pushover or Home Assistant |
+| `push.py` | Sends an alert to one browser, encrypted |
+| `sw.js` | Shows an alert in the browser while the board is closed |
+| `icons/` | The app icon |
+| `app.py` | API, what connects it to the web server, chores, settings, and the loop that checks everything every 5 minutes |
+| `auth.py` | Who may use the board: the account, authenticator codes, codes for phones and TVs, devices, limits on guessing, who a visitor behind a proxy is, and signing in with another service |
+| `requirements.txt` | The exact versions of the packages |
+| `backup.py` | Copies before updates, backups on a schedule, and restoring them |
+| `caldav.py` | Reads calendar accounts over CalDAV. Never writes to them |
+| `webcal.py` | Reads calendar links (.ics) |
+| `ics.py` | Reads calendar text and works out repeating events |
+| `zones.py` | Outlook's names for time zones |
+| `maps.py` | Drive times, and Google traffic shortly before leaving |
+| `net.py` | Limits on slow and huge answers from other servers |
+| `index.html` | The whole page: styles, markup and script |
+| `leave.mjs` | Which appointment is next, and what the countdown says |
+| `qr.mjs` | Makes the QR code for adding a phone |
+| `themes.json` | The themes. The tests check that each one is readable |
+| `test_app.py`, `leave.test.mjs`, `qr.test.mjs` | The tests |
+| `install/compose.yaml` | The one file that people download |
+| `docker-compose.yml` | Builds a board from this folder instead. Its service is `day-board`, its data is in `data/`, and options go in `.env` |
+| `docs/`, `README.md` | The guides, for people who have never used Docker. `docs/README.md` is the start page and also gives the wiki its sidebar |
+| `check/wiki.py` | Turns `docs/` into the wiki, and finds broken links |
+| `.github/workflows/` | What GitHub runs: the tests, the wiki and releases |
+
+## How it behaves
+
+Keep these as they are unless the change is about them.
+
+- The chore day starts at 4 am (`DAY_STARTS`), so a chore ticked after midnight counts for the evening before.
+- A chore can repeat on its own weekdays (`days`). `due` holds the day it is next wanted. It stays on Today until ticked, or goes away the next day with
+  auto-dismiss (`dismiss`).
+- A chore can wait for a part of the day (`PARTS`, stored as its start in `at`). Until then it is on the list, but never the one thing to do now.
+- Later hides a chore until tomorrow (`later`) and never changes the days it repeats on.
+- Pressing Later on the same chore day after day counts as skips in a row (`skips`). Undo takes one back, and Done starts over. Pookie Mode shows its red
+  screen before the skip that reaches the number in Settings, and always lets people skip anyway. It is off until someone turns it on.
+- Vacation mode pauses chores on every device. Weekday chores missed while it was on start again from the day it ends.
+- Only the owner's own events drive the countdown. Someone else's calendar gets its own card.
+- Automatic drive times get a 15-minute cushion (`CUSHION`). Times set by hand stay exact.
+- Only text that looks like a street address may go to a map service (`is_street`).
+- Nobody can turn signing in off. There is one account for now. Devices and codes already say whose they are, so that more can follow.
+- Only a proxy named in `PROXY` is believed about who a visitor is.
+- A backup never holds the account, devices, sign-in service or alerts.
+- Alerts follow the same rules as the countdown, and the iPhone app has a copy of them. They are off until someone turns them on.
+- Before a change to the database's layout, raise `SCHEMA` in `app.py`. The board then saves a copy first, and an older version refuses newer data.
+- When the iPhone and Apple TV app needs something new from the API, raise `API` in `app.py`. When a change stops older apps from working, raise
+  `OLDEST_APP`.

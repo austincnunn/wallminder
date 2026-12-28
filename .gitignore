@@ -1,0 +1,9 @@
+.env
+data/
+__pycache__/
+xcuserdata/
+Private.xcconfig
+.DS_Store
+backups/
+wallminder-*.db
+.venv/
