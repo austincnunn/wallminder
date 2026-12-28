@@ -68,6 +68,8 @@ Read these notes:
 - Keep "Allow the password too" on. Then you can sign in when the service does not operate.
 - Do not put the service before the full address of the board. Phones and TVs with a code cannot go through it.
 
-## Change the theme on a wall TV
+## Change the theme or the font on a wall TV
 
 Open the board with `/#tv=ocean` instead of `/#tv`. The other names are `coral`, `forest`, `sand`, `purple` and `plain`. The theme `plain` is black and white.
+
+To change the font, add a comma and the name of the font. For example, open `/#tv=ocean,lexend`. The names are `atkinson`, `lexend`, `bitter` and `shantell`.

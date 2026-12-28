@@ -13,16 +13,26 @@
 @font-face{font-family:Figtree;font-weight:400 600;font-display:swap;src:url(/fonts/figtree-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:Gabarito;font-weight:700 800;font-display:swap;src:url(/fonts/gabarito-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:Gabarito;font-weight:700 800;font-display:swap;src:url(/fonts/gabarito-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+/* Fonts to pick from. A browser only loads the ones it draws with. The wide ones are drawn a little smaller, so that about as much fits. */
+@font-face{font-family:Atkinson;font-weight:400 800;font-display:swap;src:url(/fonts/atkinson-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Atkinson;font-weight:400 800;font-display:swap;src:url(/fonts/atkinson-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Lexend;size-adjust:93%;font-weight:400 800;font-display:swap;src:url(/fonts/lexend-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Lexend;size-adjust:93%;font-weight:400 800;font-display:swap;src:url(/fonts/lexend-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Bitter;font-weight:400 800;font-display:swap;src:url(/fonts/bitter-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Bitter;font-weight:400 800;font-display:swap;src:url(/fonts/bitter-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Shantell;size-adjust:93%;font-weight:400 800;font-display:swap;src:url(/fonts/shantell-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Shantell;size-adjust:93%;font-weight:400 800;font-display:swap;src:url(/fonts/shantell-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{color-scheme:light dark;
 --bg:light-dark(#ffcfc0,#2a1030);--ink:light-dark(#2a1030,#ffe6dc);--card:light-dark(#fff,#3d1c45);
 --track:light-dark(#f0a48e,#643569);--sun:light-dark(#f4431f,#ff7a52);--on:light-dark(#2a1030,#2a1030);
---dim:color-mix(in srgb,var(--ink) 74%,transparent)}
+--dim:color-mix(in srgb,var(--ink) 74%,transparent);--text:Figtree;--big:Gabarito;--clock:190px}
+[data-font=""]{--text:Figtree;--big:Gabarito}[data-font=atkinson]{--text:Atkinson;--big:Atkinson;--clock:230px}[data-font=lexend]{--text:Lexend;--big:Lexend;--clock:230px}[data-font=bitter]{--text:Bitter;--big:Bitter;--clock:230px}[data-font=shantell]{--text:Shantell;--big:Shantell;--clock:230px}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--text),system-ui,sans-serif}
 main{max-width:1240px;margin:auto;padding:24px max(16px,3vw) 40px}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-h1,h2,h3{font-family:Gabarito,Figtree,sans-serif;margin:0;line-height:1.05}
+h1,h2,h3{font-family:var(--big),var(--text),sans-serif;margin:0;line-height:1.05}
 h1{font-size:72px;font-weight:800}
 header p{margin:4px 0 0;font-size:18px}
 
@@ -35,7 +45,7 @@ header p{margin:4px 0 0;font-size:18px}
 #day i{position:absolute;top:60px;height:24px;border-radius:6px;background:var(--ink)}
 .top{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:20px 0 12px}
 .top section{background:var(--card);border-radius:20px;padding:20px}
-.top h2{font:600 16px Figtree,sans-serif;color:var(--dim)}
+.top h2{font:600 16px var(--text),sans-serif;color:var(--dim)}
 .top h3{font-size:34px;font-weight:700;margin:4px 0 3px;overflow-wrap:anywhere}
 .top p{margin:0}
 #count{display:inline-block;margin:10px 0 0;font-weight:600;font-size:18px}
@@ -65,7 +75,7 @@ form .gone input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--in
 
 #lists{display:grid;gap:28px clamp(16px,3vw,48px);margin-top:28px}
 #lists h2{font-size:24px;display:flex;justify-content:space-between;align-items:baseline;padding-bottom:6px;border-bottom:2px solid var(--ink)}
-#lists h2 small{font:400 15px Figtree,sans-serif}
+#lists h2 small{font:400 15px var(--text),sans-serif}
 #lists p{color:var(--dim)}
 ul{list-style:none;margin:0;padding:0}
 li{display:flex;align-items:center}
@@ -91,11 +101,11 @@ dialog label{font-weight:600}dialog p{margin:0 0 10px;font-size:14px;color:var(-
 :is(#links,#accounts) select{flex:0 1 190px}#accounts .cal{flex:1 1 100%;display:flex;align-items:center;gap:12px;padding:4px 0 4px 16px;font-weight:400}
 .more summary{font-weight:600;min-height:44px;padding:8px 0;cursor:pointer}.more>:is(select,input),#routing>*{width:100%}.more details{padding-left:18px}.more ol{margin:0 0 10px;padding-left:22px}.more ol li{display:list-item;padding:2px 0;font-size:15px}
 #lmsg,#smsg{color:var(--ink);font-weight:600;font-size:16px;overflow-wrap:anywhere}#smsg:empty,#lmsg:empty{display:none}
-#themes,#look{border:0;margin:0 0 14px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-:is(#themes,#look) legend{font-weight:600;padding:0;margin-bottom:6px}
-:is(#themes,#look) label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 10px;border:2px solid var(--track);border-radius:22px;cursor:pointer;position:relative}
-:is(#themes,#look) input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
-#look label{padding:0 16px}:is(#themes,#look) label:has(:checked){border-color:var(--ink)}:is(#themes,#look) label:has(:focus-visible){outline:3px solid var(--sun);outline-offset:2px}
+#themes,#look,#font{border:0;margin:0 0 14px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+:is(#themes,#look,#font) legend{font-weight:600;padding:0;margin-bottom:6px}
+:is(#themes,#look,#font) label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 10px;border:2px solid var(--track);border-radius:22px;cursor:pointer;position:relative}
+:is(#themes,#look,#font) input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+:is(#look,#font) label{padding:0 16px}#font label{font-family:var(--text),sans-serif}:is(#themes,#look,#font) label:has(:checked){border-color:var(--ink)}:is(#themes,#look,#font) label:has(:focus-visible){outline:3px solid var(--sun);outline-offset:2px}
 #themes i{width:26px;height:26px;border-radius:50%;border:1px solid var(--ink)}
 #foot{margin-top:32px}
 #settings header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 18px 12px}#settings h2{margin:0}#settings h3{font-size:22px;margin-bottom:14px}
@@ -117,7 +127,7 @@ dialog label{font-weight:600}dialog p{margin:0 0 10px;font-size:14px;color:var(-
 #dmsg{font-weight:600}#dmsg:empty,#amsg:empty,#code:empty{display:none}
 a.btn{display:grid;place-items:center;text-decoration:none;color:inherit}
 #devices{margin-bottom:14px}#devices li{gap:0 12px;padding:4px 0}#devices span{flex:1;overflow-wrap:anywhere}#devices small{display:block}
-:is(#code,#phone) p{font-size:16px;color:var(--ink);overflow-wrap:anywhere}:is(#code,#phone) .code{display:block;font:800 40px Gabarito,sans-serif}
+:is(#code,#phone) p{font-size:16px;color:var(--ink);overflow-wrap:anywhere}:is(#code,#phone) .code{display:block;font:800 40px var(--big),sans-serif}
 :is(#code,#phone,#wpassbox) input,#dpass{width:100%;margin:8px 0}:is(#code,#phone) svg{display:block;width:min(240px,100%);margin:0 0 12px;border-radius:12px;background:#fff}
 #amsg,#proxysays{color:var(--ink);font-weight:600;font-size:16px}.fold{border-top:1px solid var(--track);margin-top:14px;padding-top:14px}
 .fold summary{font-weight:600;min-height:44px;cursor:pointer}.fold summary b{float:right}.fold input:not([type=checkbox]){width:100%;margin:6px 0 10px}
@@ -132,7 +142,7 @@ a.btn{display:grid;place-items:center;text-decoration:none;color:inherit}
 [data-tab=pookie] :is(textarea,select){width:100%;margin:8px 0}textarea{font:inherit;color:inherit;border:2px solid var(--ink);border-radius:22px;background:var(--card);padding:10px 16px;resize:vertical}#pkmsg{color:var(--ink);font-weight:600;font-size:16px}#pkmsg:empty{display:none}
 .tv #door{cursor:auto;max-width:620px}.tv #door :is(form,button){display:flex}.tv #door .btn{justify-content:center;align-items:center}
 
-@media(min-width:640px){.hero{display:grid;grid-template-columns:190px 1fr;gap:32px}#lists{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:640px){.hero{display:grid;grid-template-columns:var(--clock) 1fr;gap:32px}#lists{grid-template-columns:repeat(3,1fr)}}
 
 /* /#tv: the Apple TV app's layout, only to look at. The script scales it to the screen as if it were 1280 wide. */
 .tv{color-scheme:dark;cursor:none;overflow:hidden}
@@ -146,9 +156,10 @@ a.btn{display:grid;place-items:center;text-decoration:none;color:inherit}
 .tv #lists label span{flex:1;display:flex;justify-content:space-between;align-items:baseline;gap:12px}.tv #lists label small{flex:none}
 </style>
 <script>
-// The picked theme, before anything is drawn. themes.json replaces it below in case it changed.
+// The picked theme and font, before anything is drawn. themes.json replaces the theme below in case it changed.
 try{if(!location.hash.startsWith('#tv'))document.documentElement.style.colorScheme=localStorage.look??''}catch{} // light, dark, or empty for what the device uses
 try{const t=JSON.parse(localStorage.theme);for(const k in t.css)document.documentElement.style.setProperty(k,t.css[k])}catch{}
+try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[1]??localStorage.font??''}catch{}
 </script>
 </head>
 <body>
@@ -212,7 +223,7 @@ try{const t=JSON.parse(localStorage.theme);for(const k in t.css)document.documen
   <h2 id="pktext"></h2><p id="pkwhat"></p>
   <div class="acts"><button class="btn main" type="button" id="pkdo">Fine, I'll do it</button><button class="btn" type="button" id="pkskip">Sorry, Pookie. Skip it</button></div></dialog>
 <dialog id="settings" aria-labelledby="sh"><header><h2 id="sh">Settings</h2><button class="btn" type="button" id="sback">All settings</button><button class="btn" type="button" id="sclose">Close</button></header>
-<div class="panes"><nav id="tabs" aria-label="Settings"><button value="theme">Theme</button><button value="clock">Clock and time zone</button><button value="home">Home and maps</button><button value="calendars">Calendars</button><button value="alerts">Alerts</button><button value="pookie">Pookie Mode</button><button value="devices" id="signin">Devices and sign-in</button><button value="backups">Backups</button><button value="about">About</button></nav>
+<div class="panes"><nav id="tabs" aria-label="Settings"><button value="theme">Theme and font</button><button value="clock">Clock and time zone</button><button value="home">Home and maps</button><button value="calendars">Calendars</button><button value="alerts">Alerts</button><button value="pookie">Pookie Mode</button><button value="devices" id="signin">Devices and sign-in</button><button value="backups">Backups</button><button value="about">About</button></nav>
 <form id="settingsform" novalidate>
   <section data-step="1"><label for="newpass">Choose another password</label><input id="newpass" type="password" autocomplete="new-password" maxlength="1000">
   <p>Your password is saved. Leave this empty to keep it, or type a new one of at least 8 characters.</p></section>
@@ -257,8 +268,10 @@ try{const t=JSON.parse(localStorage.theme);for(const k in t.css)document.documen
     <p id="lmsg" role="status"></p>
   <div class="extra"><label class="gone"><input type="checkbox" id="noallday"> Hide all-day events on every device</label>
     <div id="checker"><p id="checked" role="status"></p><button class="btn" type="button" id="checknow">Check calendar now</button></div></div></section>
-  <section data-tab="theme" data-step="5"><h3>Theme</h3><fieldset id="themes" hidden><legend>Theme on this device</legend></fieldset>
-    <fieldset id="look"><legend>Light or dark on this device</legend><label><input type="radio" name="look" value="" checked>Same as the device</label><label><input type="radio" name="look" value="light">Light</label><label><input type="radio" name="look" value="dark">Dark</label></fieldset></section>
+  <section data-tab="theme" data-step="5"><h3>Theme and font</h3><fieldset id="themes" hidden><legend>Theme on this device</legend></fieldset>
+    <fieldset id="look"><legend>Light or dark on this device</legend><label><input type="radio" name="look" value="" checked>Same as the device</label><label><input type="radio" name="look" value="light">Light</label><label><input type="radio" name="look" value="dark">Dark</label></fieldset>
+    <fieldset id="font"><legend>Font on this device</legend><label data-font=""><input type="radio" name="font" value="" checked>Standard</label><label data-font="atkinson"><input type="radio" name="font" value="atkinson">Atkinson Hyperlegible</label><label data-font="lexend"><input type="radio" name="font" value="lexend">Lexend</label><label data-font="bitter"><input type="radio" name="font" value="bitter">Bitter</label><label data-font="shantell"><input type="radio" name="font" value="shantell">Shantell Sans</label></fieldset>
+    <p>Atkinson Hyperlegible and Lexend are made to be easy to read.</p></section>
   <section data-step="6"><p>Scan this with your phone's camera to add it. You can also do this later, in Settings under "Devices and sign-in".</p><div id="phone"></div>
     <div id="wpassbox" hidden><label for="wpass">Your password, if it asks for that</label><input id="wpass" type="password" autocomplete="current-password" maxlength="1000"></div>
     <div class="acts"><button class="btn" type="button" id="again">Make a new code</button></div></section>
@@ -354,8 +367,8 @@ import {travel,pick,headline,countdown} from './leave.mjs';
 import {qr} from './qr.mjs';
 const $=i=>document.getElementById(i), esc=s=>s.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const groups=[['day','Today'],['week','This week'],['month','This month']];
-// The address ends in #tv, or #tv=ocean to pick a theme.
-const [,tv,tvTheme]=location.hash.match(/^#(tv)(?:=(.*))?$/)??[];
+// The address ends in #tv, or #tv=ocean to pick a theme, or #tv=ocean,lexend for a font too.
+const [,tv,tvTheme]=location.hash.match(/^#(tv)(?:=([^,]*).*)?$/)??[];
 if(tv){
   document.documentElement.className='tv';
   document.querySelector('main').inert=true;
@@ -589,7 +602,7 @@ $('sback').onclick=()=>{section(tab,true);$('tabs').querySelector('[aria-current
 $('sclose').onclick=()=>$('settings').close();
 // What Save sends in each section that has it.
 const values={clock:()=>when(),home:()=>({home:$('home').value,...mapValues(),...($('gkey').value.trim()&&{google_key:$('gkey').value.trim()})})};
-const steps={1:'Password',2:'Clock and time zone',3:'Home address',4:'Calendars',5:'Theme',6:'Your phone'}, last=6;
+const steps={1:'Password',2:'Clock and time zone',3:'Home address',4:'Calendars',5:'Theme and font',6:'Your phone'}, last=6;
 function wizard(n){
   step=n;
   $('settings').classList.toggle('wizard',!!n);
@@ -766,6 +779,12 @@ try{const l=document.querySelector(`#look [value="${localStorage.look??''}"]`);i
 $('look').onchange=e=>{
   if(!tv)document.documentElement.style.colorScheme=e.target.value;
   try{localStorage.look=e.target.value}catch{} // private windows may refuse
+};
+// The font too. The part above that runs first has already set it.
+{const f=document.querySelector(`#font [value="${CSS.escape(document.documentElement.dataset.font??'')}"]`);if(f)f.checked=true}
+$('font').onchange=e=>{
+  document.documentElement.dataset.font=e.target.value;
+  try{localStorage.font=e.target.value}catch{} // private windows may refuse
 };
 $('noallday').onchange=e=>calendar('/api/all-day',{hide:e.target.checked});
 $('opensettings').onclick=()=>{wizard(0);section(tab,true);$('settings').showModal();showChecked();settings();backups()};

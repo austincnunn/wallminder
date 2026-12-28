@@ -42,7 +42,7 @@ import maps
 import net
 import webcal
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 API, OLDEST_APP = 1, 1  # raise API when an app needs something new here, and OLDEST_APP when older apps stop working
 SCHEMA = 3  # raise it with every change to the tables, which also has to work on an older board
 
@@ -53,7 +53,8 @@ FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/leave.mjs": ("leave.
          "/qr.mjs": ("qr.mjs", "text/javascript; charset=utf-8"), "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
          **{f"/icon-{n}.png": (f"icons/icon-{n}.png", "image/png") for n in (180, 192, 512)},
          "/themes.json": ("themes.json", "application/json"),
-         **{f"/fonts/{f}.woff2": (f"fonts/{f}.woff2", "font/woff2") for f in ("figtree-latin", "figtree-latin-ext", "gabarito-latin", "gabarito-latin-ext")}}
+         **{f"/fonts/{f}.woff2": (f"fonts/{f}.woff2", "font/woff2")
+            for f in (f"{name}-{part}" for name in ("figtree", "gabarito", "atkinson", "lexend", "bitter", "shantell") for part in ("latin", "latin-ext"))}}
 SERVER_ZONE = os.environ.get("TZ")
 CLOCK = "12"  # or "24", from the settings saved on the page
 GROUP = {"once": "day", "day": "day", "week": "week", "month": "month"}

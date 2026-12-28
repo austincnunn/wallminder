@@ -454,6 +454,18 @@ class Board(Base):
         for font in re.findall(r"url\((/fonts/[^)]+)", Path("index.html").read_text()):
             self.assertEqual(page(font)[:4], b"wOF2")
 
+    def test_each_font_to_pick_is_there(self):
+        page = Path(app.__file__).with_name("index.html").read_text()
+        picks = re.findall(r'<label data-font="(\w*)"><input type="radio" name="font" value="(\w*)"', page)
+        self.assertGreater(len(picks), 1)
+        for shown, saved in picks:
+            self.assertEqual(shown, saved)  # each name is written in its own font
+            rule = re.search(rf'\[data-font="?{saved}"?\]{{--text:(\w+);--big:(\w+)', page)
+            for family in rule.groups():
+                self.assertIn(f"@font-face{{font-family:{family};", page)
+        for name in re.findall(r"url\(/fonts/(\w+)-latin\.woff2", page):
+            self.assertTrue(Path(app.__file__).with_name("fonts").joinpath(f"{name}-OFL.txt").exists(), name)
+
 
 ICS = '''BEGIN:VCALENDAR
 BEGIN:VEVENT

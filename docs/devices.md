@@ -62,7 +62,7 @@ If the TV shows the board before you enter the code, the TV is signed in with th
 2. Open Settings, then "Devices and sign-in". Click "Sign out here".
 3. Do the procedure again.
 
-To use a different theme on the TV, see [More options](options.md#change-the-theme-on-a-wall-tv).
+To use a different theme or font on the TV, see [More options](options.md#change-the-theme-or-the-font-on-a-wall-tv).
 
 ## Remove a device
 

@@ -2,6 +2,11 @@
 
 Newest first. The number is the one in Settings, under About.
 
+## 1.0.2, December 2026
+
+- Pick a font for each device, next to the theme in Settings: Standard, Atkinson Hyperlegible, Lexend, Bitter or Shantell Sans. The board serves them
+  itself. A wall TV takes one in its address, such as `/#tv=ocean,lexend`
+
 ## 1.0.1, December 2026
 
 - The board now runs on Python 3.15. Nothing looks or works differently.

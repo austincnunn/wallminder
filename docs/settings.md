@@ -6,8 +6,9 @@ Click "Settings" at the bottom of the board. On a phone, Settings opens as a lis
 
 | Section | Setting | What it does | Applies to |
 | --- | --- | --- | --- |
-| Theme | "Theme on this device" | Changes the colors. There are six themes. | This device |
+| Theme and font | "Theme on this device" | Changes the colors. There are six themes. | This device |
 | | "Light or dark on this device" | Keeps the board light or dark, or uses the setting of the device. | This device |
+| | "Font on this device" | Changes the letters. There are five fonts. Two of them, Atkinson Hyperlegible and Lexend, are made to be easy to read. | This device |
 | Clock and time zone | "Clock on every device" | Shows a 12-hour or a 24-hour clock. | The board |
 | | "Time zone" | Sets the time of the board and the start of each day. | The board |
 | Home and maps | "Home address" | Is the start of each drive. See [Know when to leave](leave.md). | The board |

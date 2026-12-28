@@ -6,6 +6,14 @@ Wallminder uses these, with thanks. Each keeps its own license, and Wallminder's
   [SIL Open Font License 1.1](fonts/figtree-OFL.txt)
 - **[Gabarito](https://github.com/naipefoundry/gabarito)**, by The Gabarito Project Authors, under the
   [SIL Open Font License 1.1](fonts/gabarito-OFL.txt)
+- **[Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next)**, by The Atkinson Hyperlegible Next Project Authors, under the
+  [SIL Open Font License 1.1](fonts/atkinson-OFL.txt)
+- **[Lexend](https://github.com/googlefonts/lexend)**, by The Lexend Project Authors, under the
+  [SIL Open Font License 1.1](fonts/lexend-OFL.txt)
+- **[Bitter](https://github.com/solmatas/BitterPro)**, by The Bitter Project Authors, under the
+  [SIL Open Font License 1.1](fonts/bitter-OFL.txt)
+- **[Shantell Sans](https://github.com/arrowtype/shantell-sans)**, by The Shantell Sans Project Authors, under the
+  [SIL Open Font License 1.1](fonts/shantell-OFL.txt)
 - **[uvicorn](https://github.com/Kludex/uvicorn)**, the web server, © 2017-present Encode OSS Ltd., and **[click](https://github.com/pallets/click)**, © 2014 Pallets, both under the
   BSD 3-Clause License, and **[h11](https://github.com/python-hyper/h11)**, © 2016 Nathaniel J. Smith and other contributors, under the MIT License. Docker images of
   Wallminder contain them with their license texts

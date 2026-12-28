@@ -10,7 +10,7 @@
 - **Tells you when to leave.** It reads your calendar, works out the drive and counts down, with time to park.
 - **Reads the calendar you have.** Google, Outlook, iCloud, Fastmail, Nextcloud and others. It never changes them.
 - **Alerts you** on phones and computers, or through ntfy, Pushover or Home Assistant.
-- **Works on every screen.** Phones, tablets, computers and a wall TV show the same board, in six themes, light or dark.
+- **Works on every screen.** Phones, tablets, computers and a wall TV show the same board, in six themes and five fonts, light or dark.
 - **Has Pookie Mode.** Skip the same chore too often and a sad bear has something to say. It's off until you ask for it.
 - **Stays yours.** No tracking and no subscription, and [one page](docs/privacy.md) lists everything that leaves your computer. It backs itself up every day.
 
