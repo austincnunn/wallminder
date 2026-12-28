@@ -2,6 +2,11 @@
 
 Newest first. The number is the one in Settings, under About.
 
+## 1.0.1, December 2026
+
+- The board now runs on Python 3.15. Nothing looks or works differently.
+- The wiki's menu lists each page once
+
 ## 1.0.0, December 2026
 
 The first public version.
