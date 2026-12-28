@@ -71,6 +71,7 @@ DOOR = {("GET", "/api/session"), ("POST", "/api/setup"), ("POST", "/api/login"),
 ACCESS = {("GET", "/api/access"), ("POST", "/api/code"), ("POST", "/api/sso"), ("POST", "/api/password"), ("POST", "/api/account"), ("POST", "/api/authenticator")}
 
 wake = threading.Event()  # set to refresh the calendar and travel times now
+art_wake = threading.Event()  # set to look for new pictures now
 
 
 def connect(path=None):
@@ -426,11 +427,20 @@ def set_pookie(db, body):
     auth.put(db, "pookie", json.dumps(body))
 
 
+def wall_tv(db):
+    return tv.FIRST | auth.saved(db, "tv", "{}")
+
+
+def art_folder():
+    return Path(DB).parent / "art"
+
+
 def set_tv(db, body):
     if not tv.good(body):
         raise ValueError("Choose when the TV goes dark, with two different times, and which pictures it may show")
     auth.put(db, "tv", json.dumps(body))
     wake.set()  # to look up where home is
+    art_wake.set()
 
 
 def due_day(r, today):
@@ -612,7 +622,7 @@ def calendar(db):
     return {"backup_failed": bool(backup.state(db)["error"]), "state": state(), "old": not all(f["ok"] for f in webcal.listing()) or bool(caldav.cache["checked"]) and time.time() * 1000 - caldav.cache["checked"] > 1_200_000, "checked": caldav.cache["checked"], "cushion": maps.CUSHION, "clock": CLOCK,
             "drives_by": "google" if maps.FINDER == "google" else "osm",
             "vacation": {"on": bool(away), "until": away and away["until"]}, "hide_all_day": hide, "pookie": auth.saved(db, "pookie", json.dumps(POOKIE)),
-            "tv": tv.shown(auth.saved(db, "tv", json.dumps(tv.FIRST)), maps.home_place() or tv.city(os.environ.get("TZ") or ""), events, maps.CUSHION, datetime.now()),
+            "tv": tv.shown(wall_tv(db), maps.home_place() or tv.city(os.environ.get("TZ") or ""), events, maps.CUSHION, datetime.now(), art_folder()),
             "events": events}
 
 
@@ -623,7 +633,7 @@ def check():
         maps.fill(db, [e["address"] for e in everything() if e["drives"] and not e["shared"] and not e["all_day"]])
         maps.check_traffic([e for e in calendar(db)["events"]
                             if e["auto"] and e["manual"] is None and not e["shared"] and not e["all_day"]])
-        if auth.saved(db, "tv", json.dumps(tv.FIRST))["night"] in ("sun", "art"):
+        if wall_tv(db)["night"] in ("sun", "art"):
             maps.settle()
 
 
@@ -647,6 +657,21 @@ def keep_backups():
         except Exception as e:  # the next round may work
             print("Backup check failed:", type(e).__name__, e, file=sys.stderr, flush=True)
         time.sleep(60)
+
+
+def keep_art():
+    """New pictures for the wall TVs, one a minute until all are here."""
+    while True:
+        busy = failed = False
+        try:
+            with closing(connect()) as db:
+                s = wall_tv(db)
+            busy = tv.fetch(s, art_folder(), datetime.now())
+        except Exception as e:  # the pictures that are here stay, and the next round may work
+            failed = True
+            print("Downloading a picture failed:", type(e).__name__, e, file=sys.stderr, flush=True)
+        art_wake.wait(1800 if failed else 60 if busy else 300)
+        art_wake.clear()
 
 
 def keep_proxies():
@@ -845,7 +870,7 @@ class Handler:
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.answer = status, [
             ("Content-Type", kind), ("Content-Length", str(len(data))),
-            ("Cache-Control", "private, max-age=2592000" if kind == "image/webp" else "max-age=604800" if kind == "font/woff2" else "no-store"),
+            ("Cache-Control", "private, max-age=2592000" if kind in ("image/webp", "image/jpeg") else "max-age=604800" if kind == "font/woff2" else "no-store"),
             ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
             ("X-Robots-Tag", "noindex"),  # search engines leave it out
             ("Connection", "close"),  # one question each, so nobody can hide a second one in the first
@@ -904,9 +929,12 @@ class Handler:
             self.reply(404, {"error": "That item is gone"})
 
     def art(self, name):
-        if name not in {p["id"] for p in tv.pictures()}:
-            return self.reply(404, {"error": "Not found"})
-        self.reply(200, (tv.ART / f"{name}.webp").read_bytes(), "image/webp")
+        if name in {p["id"] for p in tv.pictures()}:
+            return self.reply(200, (tv.ART / f"{name}.webp").read_bytes(), "image/webp")
+        if name in {p["id"] for p in tv.more()}:
+            with suppress(FileNotFoundError):
+                return self.reply(200, (art_folder() / name).read_bytes(), "image/jpeg")
+        self.reply(404, {"error": "Not found"})
 
     def door(self, db, me, path, query):
         """Signing in and out, the only part of the API that is open to everyone."""
@@ -1226,6 +1254,7 @@ if __name__ == "__main__":
             print(words, flush=True)
     threading.Thread(target=keep_fresh, daemon=True).start()
     threading.Thread(target=keep_backups, daemon=True).start()
+    threading.Thread(target=keep_art, daemon=True).start()
     threading.Thread(target=keep_alerting, daemon=True).start()
     threading.Thread(target=keep_proxies, daemon=True).start()
     if os.environ.get("LOGIN"):

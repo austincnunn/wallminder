@@ -97,14 +97,21 @@ If it does not know a city, night is from 8 pm to 7 am.
 3. Select "Paintings", "Space" or both.
 4. Click "Save".
 
-**Result:** The TV shows a picture, and a different one each hour. The pictures come from your board, not from the internet.
+**Result:** The TV shows a picture, and a different one each hour. There are 16 pictures, and they are part of Wallminder.
 
 - To see the board, push a button on the remote. The board stays.
 - To see the art again, push the OK button. On a computer, push Enter or click.
 
 The board also comes back 60 minutes before you must leave for one of your own events. When the event starts, the art comes back.
 
-[Credits](../CREDITS.md#pictures-for-a-wall-tv) has a list of the pictures.
+To get new pictures, select "Download new pictures" and click "Save". The board then downloads pictures from the Cleveland Museum of Art and NASA:
+
+- At first, it gets one picture each minute, until it has approximately 24.
+- After that, it gets approximately 6 new pictures each day, and deletes the same number.
+- The pictures use approximately 60 MB. A backup does not contain them.
+- If a download fails, the TV shows one of the 16 pictures.
+
+All pictures come from a list of 233 that is part of Wallminder, thus no other pictures can show. [Credits](../CREDITS.md#pictures-for-a-wall-tv) tells you where they are from.
 
 ## Remove a device
 

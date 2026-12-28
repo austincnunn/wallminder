@@ -5,24 +5,29 @@ Pictures left on a screen for too long can burn into it, so the TVs also move th
 import json
 import math
 import re
+import urllib.request
+import zlib
 from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from zoneinfo import TZPATH
 
 import alerts
+import net
 
 ART = Path(__file__).parent / "art"
-FIRST = {"night": "off", "from": "22:00", "to": "07:00", "art": False, "paintings": True, "space": True}
+FIRST = {"night": "off", "from": "22:00", "to": "07:00", "art": False, "paintings": True, "space": True, "more": False}
 NIGHTS = ("off", "sun", "set", "art")  # "sun": sundown to sunup. "set": from and to. "art": dimmed art from sundown to `from`, then dark to sunup
 WAKE = 60  # minutes before leaving for something, when the board comes back by itself
 AHEAD = 7  # days, so that a TV can go on without the board
+failed = {}  # pictures that couldn't be downloaded, and when
+KEEP, EVERY = 24, 4  # with new pictures: this many at a time, and one of them makes room for another after this many hours
 
 
 def good(s):
     clock = lambda t: isinstance(t, str) and re.fullmatch("([01][0-9]|2[0-3]):[0-5][0-9]", t)
-    return (isinstance(s, dict) and s.keys() == FIRST.keys() and s["night"] in NIGHTS and all(clock(s[k]) for k in ("from", "to"))
-            and (s["night"] != "set" or s["from"] != s["to"]) and all(isinstance(s[k], bool) for k in ("art", "paintings", "space")))
+    return (isinstance(s, dict) and s.keys() | {"more"} == FIRST.keys() and s["night"] in NIGHTS and all(clock(s[k]) for k in ("from", "to"))
+            and (s["night"] != "set" or s["from"] != s["to"]) and all(isinstance(s.get(k, False), bool) for k in ("art", "paintings", "space", "more")))
 
 
 @lru_cache(1)
@@ -30,13 +35,63 @@ def pictures():
     return json.loads((ART / "art.json").read_text())
 
 
-def shown(s, place, events, cushion, now):
+@lru_cache(1)
+def more():
+    """Pictures that the board may download. Each one was looked at and its license checked, so nothing else can turn up on a wall."""
+    return json.loads((ART / "more.json").read_text())
+
+
+def turn(s, now):
+    """The pictures for each hour of the day. A TV takes the one at hours since 1970 % KEEP."""
+    chosen = sorted((p for p in pictures() + more() if s[p["set"]]), key=lambda p: zlib.crc32(p["id"].encode()))  # a mix that stays the same
+    step = int(now.timestamp() // 3600 // EVERY)
+    return [chosen[(step - (step - n) % KEEP) % len(chosen)] for n in range(KEEP)] if chosen else []
+
+
+def on_show(s, folder, now):
+    here = [p for p in pictures() if s[p["set"]]]
+    if not s["more"]:
+        return here
+    return [p if "url" not in p or (folder / p["id"]).is_file() else here[n % len(here)] for n, p in enumerate(turn(s, now))]
+
+
+def fetch(s, folder, now):
+    """Downloads the next picture that is missing, and deletes those that had their turn. True if there may be more to do."""
+    wanted = {p["id"]: p for p in turn(s, now) + turn(s, now + timedelta(hours=1)) if "url" in p} if s["more"] and (s["art"] or s["night"] == "art") else {}
+    for p in more():
+        if p["id"] not in wanted:
+            (folder / p["id"]).unlink(missing_ok=True)
+    missing = [p for p in wanted.values() if not (folder / p["id"]).is_file() and now - failed.get(p["id"], datetime.min) > timedelta(hours=6)]
+    if not missing:
+        return False
+    hour = int(now.timestamp() // 3600)
+    order = [p["id"] for p in turn(s, now)]
+    p = min(missing, key=lambda p: (order.index(p["id"]) - hour) % KEEP if p["id"] in order else 0)
+    failed[p["id"]] = now
+    picture = net.within(90, "art", download, p["url"])
+    del failed[p["id"]]
+    folder.mkdir(exist_ok=True)
+    part = folder / "part"
+    part.write_bytes(picture)
+    part.replace(folder / p["id"])
+    return True
+
+
+def download(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "wallminder/1.0"}), timeout=20) as r:
+        picture = net.receive(r, 10_000_000)
+    if not picture.startswith(b"\xff\xd8\xff"):
+        raise ValueError("not a picture")
+    return picture
+
+
+def shown(s, place, events, cushion, now, folder=ART):
     """For the TVs. Times are pairs of milliseconds, from and to."""
     night, dim = nights(s, place, now)
     ms = lambda pairs: [[round(a.timestamp() * 1000), round(b.timestamp() * 1000)] for a, b in pairs if a < b and b > now]
     wake = [[e["start"] - (alerts.travel(e, cushion) + WAKE) * 60_000, e["start"]] for e in events
             if not e["shared"] and not e["all_day"] and e["start"] > now.timestamp() * 1000]
-    chosen = [{k: p[k] for k in ("id", "title", "by")} for p in pictures() if s[p["set"]]]
+    chosen = [{k: p[k] for k in ("id", "title", "by")} for p in on_show(s, folder, now)]
     return {"night": ms(night), "dim": ms(dim), "wake": wake, "art": {"on": s["art"], "pictures": chosen}, "settings": s}
 
 

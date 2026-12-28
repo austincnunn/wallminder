@@ -231,11 +231,61 @@ class Board(Base):
         self.assertEqual(app.calendar(self.db)["tv"]["settings"], mine)
         self.assertTrue(app.good_setting("tv", auth.get(self.db, "tv")))
         for bad in (None, [], {}, tv.FIRST | {"night": "x"}, tv.FIRST | {"night": []}, tv.FIRST | {"from": "24:00"}, tv.FIRST | {"to": 7}, tv.FIRST | {"art": 1},
-                    tv.FIRST | {"night": "set", "to": "22:00"}, tv.FIRST | {"more": 1}):
+                    tv.FIRST | {"night": "set", "to": "22:00"}, tv.FIRST | {"more": 1}, tv.FIRST | {"x": True}):
             with self.assertRaises(ValueError, msg=bad):
                 app.set_tv(self.db, bad)
         for p in tv.pictures():
             self.assertTrue((tv.ART / f"{p['id']}.webp").is_file() and p["from"].startswith("https://"), p)
+
+    def test_new_pictures(self):
+        both = tv.pictures() + tv.more()
+        self.assertEqual(len({p["id"] for p in both}), len(both))
+        for p in tv.more():
+            self.assertRegex(p["id"], "^[a-z0-9-]+$")
+            self.assertRegex(p["url"], "^https://(openaccess-cdn.clevelandart.org|images-assets.nasa.gov)/[^ ]+$")
+            self.assertTrue(p["set"] in ("paintings", "space") and p["title"] and p["by"] and p["from"].startswith("https://"), p)
+        app.set_tv(self.db, {k: v for k, v in tv.FIRST.items() if k != "more"})  # from 1.1.0
+        self.assertFalse(app.calendar(self.db)["tv"]["settings"]["more"])
+        s, folder, now, got = tv.FIRST | {"art": True, "more": True}, app.art_folder(), datetime(2026, 12, 28, 10), []
+
+        def download(url):
+            if "bad" in got:
+                raise OSError("offline")
+            got.append(url)
+            return b"\xff\xd8\xff" + url.encode()
+
+        def fill(at):
+            while tv.fetch(s, folder, at):
+                pass
+            return tv.on_show(s, folder, at)
+        with mock.patch.object(tv, "download", download), mock.patch.object(tv, "failed", {}):
+            built_in = tv.on_show(s, folder, now)
+            self.assertTrue(len(built_in) == tv.KEEP and all("url" not in p for p in built_in))  # nothing is here yet
+            first = fill(now)
+            self.assertEqual(first, tv.turn(s, now))
+            hour = int(now.timestamp() // 3600)
+            self.assertEqual(got[0], next(p["url"] for p in first[hour % 24:] + first[:hour % 24] if "url" in p))  # the one for this hour comes first
+            for h in range(200):  # a picture never changes while a TV shows it
+                a, b = (tv.turn(s, now + timedelta(hours=h, minutes=m)) for m in (0, 59))
+                self.assertEqual(a[(hour + h) % 24], b[(hour + h) % 24])
+            later = fill(now + timedelta(days=1))
+            self.assertEqual(sum(a != b for a, b in zip(first, later)), 6)
+            self.assertLessEqual(len(list(folder.iterdir())), tv.KEEP + 1)
+            got.append("bad")
+            with self.assertRaises(OSError):
+                fill(now + timedelta(days=3))
+            old = tv.on_show(s, folder, now + timedelta(days=3))
+            self.assertTrue(all("url" not in p or (folder / p["id"]).is_file() for p in old))
+            first_try = set(tv.failed)
+            with self.assertRaises(OSError):  # one bad picture doesn't hold up the others
+                fill(now + timedelta(days=3, hours=1))
+            self.assertEqual(len(tv.failed), len(first_try) + 1)
+            (folder / "mine").write_text("not from the board")
+            self.assertFalse(tv.fetch(s | {"more": False}, folder, now))
+            self.assertEqual([f.name for f in folder.iterdir()], ["mine"])
+        for answer in (b"<html>", b""):
+            with mock.patch.object(urllib.request, "urlopen", return_value=contextlib.closing(io.BytesIO(answer))), self.assertRaises(ValueError):
+                tv.download("https://x.example")
 
     def test_nights(self):
         new_york, first = (40.71, -74.01), datetime(2026, 12, 28, 12)

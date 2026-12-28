@@ -57,6 +57,13 @@ Science Institute lets people use its own [as in the public domain](https://www.
 - [City lights and northern lights](https://images.nasa.gov/details/iss029e012564), NASA/Mike Fossum
 - [Southern lights over the Indian Ocean](https://images.nasa.gov/details/iss074e0672747), NASA/Jessica Meir
 
+**More pictures.** With "Download new pictures" on, the board also gets pictures from a list, [art/more.json](art/more.json). It has the title, the
+maker and the page of each one:
+
+- 103 paintings from the [Cleveland Museum of Art](https://www.clevelandart.org/open-access), which gives them away under
+  [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+- 130 pictures from [NASA](https://images.nasa.gov), under the same rules as above. The list leaves out pictures whose credit names another license
+
 ## Names
 
 Google Maps is optional and used with your own key. Google, Outlook, iCloud, Fastmail, Nextcloud, Authelia, Cloudflare and Tailscale belong to their owners, who

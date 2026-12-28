@@ -19,6 +19,7 @@ The board speaks to other services to show your calendar, calculate drives and s
 | **ntfy**, at `ntfy.sh` or the server that you enter | At each alert, if you use ntfy | The text of the alert, for example "Dentist" and "Time to leave. Starts at 5:30 pm", and the name of your channel. It does not get the location | Click "Turn off" below Alerts |
 | **Pushover**, at `api.pushover.net` | At each alert, if you use Pushover | Your user key and app token, and the same text as ntfy | Click "Turn off" below Alerts |
 | **Home Assistant**, at the address that you enter | At each alert, if you use Home Assistant | The same text and the type of alert. Your automation controls where it goes | Click "Turn off" below Alerts |
+| **Cleveland Museum of Art**, `openaccess-cdn.clevelandart.org`, and **NASA**, `images-assets.nasa.gov` | Approximately 6 times each day, only if you select "Download new pictures" | The name of the picture that the board wants | Clear "Download new pictures" in Settings |
 | **Your sign-in service**, for example Authelia | Only if you set one up | The data that is necessary to sign in | Remove it below "Devices and sign-in" |
 
 Each service also sees the internet address of your home, as all websites do. The board gives its name as "wallminder". The free map services do not get a name, an account, the name of an event or a time.

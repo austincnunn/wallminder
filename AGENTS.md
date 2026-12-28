@@ -95,7 +95,7 @@ GitHub does both by itself, with the files in `.github/workflows/`:
 | `leave.mjs` | Which appointment is next, and what the countdown says |
 | `tv.mjs` | What a wall TV shows when, and what a press on its remote does |
 | `tv.py` | When a wall TV goes dark, wakes or shows art, with sundown and sunup |
-| `art/` | The pictures for a wall TV. `art.json` says where each one is from. Only add what anyone may use, and credit it in `CREDITS.md` |
+| `art/` | The pictures for a wall TV. `art.json` says where each one is from. `more.json` lists those that the board may download. Only add what anyone may use, look at each one first, and credit it in `CREDITS.md` |
 | `qr.mjs` | Makes the QR code for adding a phone |
 | `themes.json` | The themes. The tests check that each one is readable |
 | `test_app.py`, `leave.test.mjs`, `tv.test.mjs`, `qr.test.mjs` | The tests |

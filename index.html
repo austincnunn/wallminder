@@ -318,6 +318,8 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
   <p>Any button on the remote brings the board back, and the OK button on the board goes back to art. The board also comes back an hour before you have to leave for something. The picture changes each hour.</p>
   <label class="gone"><input type="checkbox" id="tvpaintings"> Paintings</label>
   <label class="gone"><input type="checkbox" id="tvspace"> Space</label>
+  <label class="gone"><input type="checkbox" id="tvmore"> Download new pictures</label>
+  <p>Without this, the same 16 pictures come back. With it, the board downloads others from the Cleveland Museum of Art and NASA, about six a day, and deletes the old ones.</p>
   <div class="acts"><button class="btn main" type="button" id="tvsave">Save</button></div>
   <p id="tvmsg" role="status"></p></section>
   <section data-tab="devices"><h3>Devices and sign-in</h3>
@@ -582,10 +584,10 @@ const tvTimes=()=>{const n=$('tvnight').value;$('tvfroml').hidden=n!=='set'&&n!=
 $('tvnight').onchange=tvTimes;
 const showTv=()=>{
   const s=cal.tv?.settings;$('tvmsg').textContent='';
-  if(s){$('tvnight').value=s.night;$('tvfrom').value=s.from;$('tvto').value=s.to;for(const k of ['art','paintings','space'])$('tv'+k).checked=s[k];tvTimes()}
+  if(s){$('tvnight').value=s.night;$('tvfrom').value=s.from;$('tvto').value=s.to;for(const k of ['art','paintings','space','more'])$('tv'+k).checked=s[k];tvTimes()}
 };
 $('tvsave').onclick=async()=>{
-  const s=await ask('/api/tv',{night:$('tvnight').value,from:$('tvfrom').value,to:$('tvto').value,art:$('tvart').checked,paintings:$('tvpaintings').checked,space:$('tvspace').checked});
+  const s=await ask('/api/tv',{night:$('tvnight').value,from:$('tvfrom').value,to:$('tvto').value,art:$('tvart').checked,paintings:$('tvpaintings').checked,space:$('tvspace').checked,more:$('tvmore').checked});
   if(!s.error){cal.tv=s.tv;showTv()}
   const [from]=s.tv?.dim[0]??s.tv?.night[0]??[], [,to]=s.tv?.night[0]??[];
   $('tvmsg').textContent=s.error??'Saved.'+(from?` Tonight is from ${at(from)} to ${at(to)}.`:'');

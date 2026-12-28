@@ -2,6 +2,11 @@
 
 Newest first. The number is the one in Settings, under About.
 
+## 1.2.0, not released yet
+
+- The art on a wall TV can change: the board can download new pictures by itself, about six a day, from 103 more paintings and 130 more pictures from
+  space. It's off until you turn it on, in Settings under Wall TV
+
 ## 1.1.0, December 2026
 
 - On a wall TV, the board moves a little each minute, so that it can't burn into the screen
