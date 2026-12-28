@@ -5,9 +5,6 @@ Newest first. The number is the one in Settings, under About.
 ## 1.2.1, December 2026
 
 - A chore can happen just once on a day you pick. Until that day, it waits under "Coming up". If you miss it, it stays until you do it
-
-## 1.2.0, December 2026
-
 - The art on a wall TV changes every 5 minutes instead of each hour. You can choose another time, in Settings under Wall TV
 - The board can download 233 more pictures for the TVs: 103 paintings and 130 pictures from space. It's off until you turn it on, and takes up to 550 MB
 - You can add RSS feeds with pictures to the art
