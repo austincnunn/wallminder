@@ -44,9 +44,9 @@ import net
 import tv
 import webcal
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 API, OLDEST_APP = 1, 1  # raise API when an app needs something new here, and OLDEST_APP when older apps stop working
-SCHEMA = 3  # raise it with every change to the tables, which also has to work on an older board
+SCHEMA = 4  # raise it with every change to the tables, which also has to work on an older board
 
 DB = os.environ.get("DB_PATH", "data/board.db")
 PORT = int(os.environ.get("PORT") or 8020)
@@ -127,7 +127,7 @@ def tables(db):
         freq TEXT NOT NULL CHECK (freq IN ('once', 'day', 'week', 'month')),
         done_at INTEGER,
         prev_done_at INTEGER)""")
-    # days: the weekdays a chore repeats on, as digits from 0 for Monday, or nothing. due: the next such day it is wanted.
+    # days: the weekdays a chore repeats on, as digits from 0 for Monday, or nothing. due: the next such day it is wanted, or the day of a one-off.
     # later: hidden until this day.
     # dismiss: a weekday chore that was missed waits for its next day instead of staying on Today.
     # at: when the part of the day it is for starts (see PARTS), or nothing.
@@ -331,7 +331,7 @@ def is_done(freq, done_at, today, due=None, days=None):
     if done_at is None:
         return False
     d = chore_day(datetime.fromtimestamp(done_at))
-    if due:  # a tick moves this to the next time, so a late or early one still counts for the right week
+    if due and days:  # a tick moves this to the next time, so a late or early one still counts for the right week
         next_one = date.fromisoformat(due)
         if next_one <= today:
             return False
@@ -385,7 +385,7 @@ def set_vacation(db, body, today=None):
 
 def end_vacation(db, away, day):
     """Weekday chores that came up while away start again from this day. One already late before then stays late."""
-    for r in db.execute("SELECT id, due, days FROM items WHERE due >= ? AND due < ?", (away["from"], day.isoformat())).fetchall():
+    for r in db.execute("SELECT id, due, days FROM items WHERE due >= ? AND due < ? AND days IS NOT NULL", (away["from"], day.isoformat())).fetchall():
         db.execute("UPDATE items SET due = ? WHERE id = ?", (upcoming(r["days"], day).isoformat(), r["id"]))
     db.execute("DELETE FROM settings WHERE name = 'vacation'")
 
@@ -469,7 +469,7 @@ def set_tv(db, body):
 
 def due_day(r, today):
     """The day a weekday chore is wanted, or None. Auto-dismiss skips a missed one, after the day Later moved it to."""
-    if r["due"] and r["dismiss"] and today.isoformat() > max(r["due"], r["later"] or ""):
+    if r["days"] and r["dismiss"] and today.isoformat() > max(r["due"], r["later"] or ""):
         return upcoming(r["days"], today).isoformat()
     return r["due"]
 
@@ -486,10 +486,22 @@ def clock_words(d):
     return f"{d:%H:%M}" if CLOCK == "24" else f"{d.hour % 12 or 12}:{d:%M} {'am' if d.hour < 12 else 'pm'}"
 
 
+def one_day(d, today):
+    """When a one-off is wanted."""
+    if d == today:
+        return "today"
+    if d == today + timedelta(1):
+        return "tomorrow"
+    word = f"{d:%A}" if abs((d - today).days) < 7 else f"{d:%b} {d.day}" + (f", {d.year}" if d.year != today.year else "")
+    return ("on " if d > today else "since ") + word
+
+
 def note(freq, done_at, today, due=None, later=None, days=None):
     if not is_done(freq, done_at, today, due, days):
         if later and later > today.isoformat():
             return "Moved to tomorrow"
+        if due and not days:
+            return "Just once, " + one_day(date.fromisoformat(due), today)
         if due:
             d = date.fromisoformat(due)
             return f"Since {d:%A}" if 0 < (today - d).days < 7 else "Every " + day_names(days)
@@ -511,7 +523,7 @@ def listing(db, today=None, now=None):
     out, away = [], vacation(db)
     for r in db.execute("SELECT * FROM items ORDER BY id"):
         due = due_day(r, today)
-        if away and due and away["from"] <= due < today.isoformat():  # missed while away, so not late
+        if away and r["days"] and away["from"] <= due < today.isoformat():  # missed while away, so not late
             due = upcoming(r["days"], today).isoformat()
         done = is_done(r["freq"], r["done_at"], today, due, r["days"])
         if r["freq"] == "once" and done and chore_day(datetime.fromtimestamp(r["done_at"])) != today:
@@ -521,6 +533,8 @@ def listing(db, today=None, now=None):
         group = GROUP[r["freq"]]
         if due and (came or done and chore_day(datetime.fromtimestamp(r["done_at"])) == today):
             group = "day"
+        elif due and not r["days"]:
+            group = "ahead"
         wanted, at = came and not done and not later and not away, r["at"]
         # One left over from an earlier day is already late, whatever its time.
         # shortcut: a missed one-off waits for its time again, save the day it was added if that annoys
@@ -529,11 +543,11 @@ def listing(db, today=None, now=None):
         if at and not done:
             words = f"{dict(PARTS)[at]}. {words}"
         out.append({"id": r["id"], "name": r["name"], "freq": r["freq"], "group": group, "done": done,
-                    "weekdays": [int(n) for n in r["days"]] if due else None,
+                    "weekdays": [int(n) for n in r["days"]] if r["days"] else None,
                     "dismiss": bool(r["dismiss"]), "now": wanted, "later": later, "due": due,
                     "skips": r["skips"], "at": at, "wait": bool(wanted and at and at > now and not late), "note": words})
-    # Chores whose time has come go first, the ones still waiting for theirs go last.
-    return sorted(out, key=lambda i: (2 if i["wait"] else 0 if i["now"] and i["at"] else 1, i["now"] and i["at"] or ""))
+    # Chores whose time has come go first, the ones still waiting for theirs go last. Those for a later day go by day.
+    return sorted(out, key=lambda i: (2 if i["wait"] else 0 if i["now"] and i["at"] else 1, i["now"] and i["at"] or "", i["group"] == "ahead" and i["due"] or ""))
 
 
 def fields(body):
@@ -555,6 +569,14 @@ def fields(body):
         if days is not None and (not isinstance(days, list) or not days or not all(type(n) is int and 0 <= n <= 6 for n in days)):
             raise ValueError("weekdays must be a list of 0 (Monday) to 6, or null")
         out["days"] = days and "".join(str(n) for n in sorted(set(days)))
+    if "due" in body:
+        try:
+            good = body["due"] is None or is_day(body["due"])
+        except ValueError:
+            good = False
+        if not good:
+            raise ValueError("due must be a day such as 2027-01-31, or null")
+        out["due"] = body["due"]
     if "at" in body:
         if body["at"] not in [None, *dict(PARTS)]:
             raise ValueError("at must be when a part of the day starts, or null")
@@ -567,14 +589,20 @@ def fields(body):
     return out
 
 
+def not_past(day, today):
+    if day and day < today.isoformat():
+        raise ValueError("Pick today or a later day")
+    return day
+
+
 def add(db, body, today=None):
-    f = fields(body)
+    f, today = fields(body), today or chore_day(datetime.now())
     if "name" not in f or "freq" not in f:
         raise ValueError("Name and frequency are required")
     days = f.get("days") if f["freq"] == "week" else None
-    due = upcoming(days, today or chore_day(datetime.now())).isoformat() if days else None
+    due = upcoming(days, today).isoformat() if days else not_past(f.get("due"), today) if f["freq"] == "once" else None
     db.execute("INSERT INTO items (name, freq, days, due, dismiss, at) VALUES (?, ?, ?, ?, ?, ?)",
-               (f["name"], f["freq"], days, due, bool(due) and f.get("dismiss", False), f.get("at")))
+               (f["name"], f["freq"], days, due, bool(days) and f.get("dismiss", False), f.get("at")))
 
 
 def change(db, item_id, body, now=None):
@@ -592,7 +620,7 @@ def change(db, item_id, body, now=None):
         done = f["done"]
         done_at, prev, later = (now, done_at, None) if done else (prev, None, None)
         skips = 0
-        if due:
+        if r["days"]:
             d = date.fromisoformat(due)
             due = (upcoming(r["days"], max(today, d) + timedelta(1)) if done else before(r["days"], d)).isoformat()
     if "later" in f:  # only today's chore moves, never the days it repeats on
@@ -603,15 +631,20 @@ def change(db, item_id, body, now=None):
     if freq == "once" and not done:
         done_at = prev = None  # an old "last done" would make it look finished
     days = f.get("days", r["days"]) if freq == "week" else None
-    if not days:
+    if freq == "once":
+        was, due = due, f.get("due", due if r["freq"] == "once" else None)
+        if due and due != was:  # another day starts over
+            not_past(due, today)
+            done_at = prev = later = None
+    elif not days:
         due = None
-    elif days != r["days"] and not (due and due <= today.isoformat() and str(date.fromisoformat(due).weekday()) in days):
+    elif days != r["days"] and not (r["days"] and due <= today.isoformat() and str(date.fromisoformat(due).weekday()) in days):
         start = today + timedelta(done_at is not None and chore_day(datetime.fromtimestamp(done_at)) == today)
-        if due:  # a day already ticked early stays ticked
+        if r["days"]:  # a day already ticked early stays ticked
             start = max(start, before(r["days"], date.fromisoformat(due)) + timedelta(1))
         due, later = upcoming(days, start).isoformat(), None
     db.execute("UPDATE items SET name = ?, freq = ?, done_at = ?, prev_done_at = ?, days = ?, due = ?, later = ?, dismiss = ?, at = ?, skips = ? WHERE id = ?",
-               (f.get("name", r["name"]), freq, done_at, prev, days, due, later, bool(due) and f.get("dismiss", r["dismiss"]),
+               (f.get("name", r["name"]), freq, done_at, prev, days, due, later, bool(days) and f.get("dismiss", r["dismiss"]),
                 f.get("at", r["at"]), skips, item_id))
 
 
@@ -644,6 +677,7 @@ def calendar(db):
     events = [e | {"manual": manual.get(e["title"]), "auto": auto.get(e["address"]) if e["drives"] else None,
                    "live": maps.live.get((e["address"], e["start"])) if e["drives"] else None} for e in everything() if not (hide and e["all_day"])]
     return {"backup_failed": bool(backup.state(db)["error"]), "state": state(), "old": not all(f["ok"] for f in webcal.listing()) or bool(caldav.cache["checked"]) and time.time() * 1000 - caldav.cache["checked"] > 1_200_000, "checked": caldav.cache["checked"], "cushion": maps.CUSHION, "clock": CLOCK,
+            "dates": True,  # for the apps: this board knows one-offs for a day
             "drives_by": "google" if maps.FINDER == "google" else "osm",
             "vacation": {"on": bool(away), "until": away and away["until"]}, "hide_all_day": hide, "pookie": auth.saved(db, "pookie", json.dumps(POOKIE)),
             "tv": tv.shown(wall_tv(db), maps.home_place() or tv.city(os.environ.get("TZ") or ""), events, maps.CUSHION, datetime.now(), art_folder()),
@@ -801,7 +835,7 @@ def check_rows(rows):
         f = fields({"name": r["name"], "freq": r["freq"], "at": r["at"]})  # raises on its own
         good = (good and f["name"] == r["name"] and whole(r["id"], 1, 10**15) and whole(r["dismiss"], 0, 1) and whole(r["skips"], 0, 10**6)
                 and all(r[t] is None or whole(r[t], 0, 2**32) for t in ("done_at", "prev_done_at")) and all(r[d] is None or is_day(r[d]) for d in ("due", "later"))
-                and (r["days"] is None and r["due"] is None or r["freq"] == "week" and r["due"] and isinstance(r["days"], str) and re.fullmatch("[0-6]{1,7}", r["days"], re.ASCII)))
+                and (r["days"] is None and (r["due"] is None or r["freq"] == "once") or r["freq"] == "week" and r["due"] and isinstance(r["days"], str) and re.fullmatch("[0-6]{1,7}", r["days"], re.ASCII)))
     good = good and all(text(r["title"], 1000) and whole(r["minutes"], 0, 240) for r in rows["travel"])
     if not good:
         raise ValueError("a row is wrong")

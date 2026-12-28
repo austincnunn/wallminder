@@ -7,7 +7,7 @@
 - **The top** shows the time, the date and a bar for the day. The bar goes from 6 in the morning to midnight. The dark blocks on it are your appointments.
 - **"Next on the calendar"** shows your next appointment and the time to leave. See [Know when to leave](leave.md).
 - **"One thing to do now"** shows one chore. You do not have to think about the full list.
-- **The lists** show all your chores: "Today", "This week" and "This month".
+- **The lists** show all your chores: "Today", "This week" and "This month". "Coming up" shows the chores that you planned for a later day.
 
 All devices show the same chores. A change shows on the other devices in approximately 10 seconds.
 
@@ -21,6 +21,7 @@ All devices show the same chores. A change shows on the other devices in approxi
 | How often | What occurs |
 | --- | --- |
 | "Just once" | The chore stays on the board until you do it. It goes away the next day. |
+| "Once, on a day" | You select a date. The chore is below "Coming up" until that day, and then below "Today". It goes away the day after you do it. |
 | "Every day" | The chore comes back each day. |
 | "Certain days" | The chore comes back on the days that you select. |
 | "Any day, every week" | You can do the chore on any day. It comes back on Monday. |
@@ -41,7 +42,7 @@ Before that time, the chore is on the list, but it is not the one thing to do no
 
 ### Missed chores
 
-A chore for certain days stays on the board if you miss it. The board shows, for example, "Since Tuesday". If you do not want this, select "Auto-dismiss if missed". Then the chore goes away the
+A chore for certain days, or for one day, stays on the board if you miss it. The board shows, for example, "Since Tuesday". If you do not want this for a chore on certain days, select "Auto-dismiss if missed". Then the chore goes away the
 next day.
 
 ## Do a chore

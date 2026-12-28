@@ -62,7 +62,7 @@ header p{margin:4px 0 0;font-size:18px}
 
 form{display:flex;flex-wrap:wrap;gap:8px}
 input:not([type=checkbox],[type=radio]),select{min-height:44px;border:2px solid var(--ink);border-radius:22px;background:var(--card);padding:0 16px}
-form input{flex:1 1 220px}form select{flex:0 1 200px}
+form input{flex:1 1 220px}:is(form select,#due,#edue){flex:0 1 200px}
 .days{order:1;flex:1 1 100%;border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}dialog .days{order:0}
 .days legend{padding:0;margin-bottom:6px;font-weight:600}
 .days label{position:relative;display:grid;place-items:center;flex:1 1 40px;max-width:56px;min-height:44px;border:2px solid var(--track);border-radius:22px;font-weight:600;font-size:15px;cursor:pointer}
@@ -184,6 +184,7 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
   <form id="add">
     <input id="new" aria-label="Add something" placeholder="Add it before you forget it" maxlength="200" autocomplete="off" required>
     <select id="rep" aria-label="How often"></select>
+    <input type="date" id="due" aria-label="Which day" hidden>
     <select id="at" aria-label="Part of the day"></select>
     <fieldset class="days" id="days" hidden><legend>On these days</legend></fieldset>
     <label class="gone" hidden><input type="checkbox" id="gone"> Auto-dismiss if missed</label>
@@ -218,6 +219,7 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
 <dialog id="edit" aria-labelledby="eh"><h2 id="eh">Edit</h2><form id="editform">
   <input id="ename" aria-label="Name" maxlength="200" autocomplete="off" required>
   <select id="efreq" aria-label="How often"></select>
+  <input type="date" id="edue" aria-label="Which day" hidden>
   <select id="eat" aria-label="Part of the day"></select>
   <fieldset class="days" id="edays" hidden><legend>On these days</legend></fieldset>
   <label class="gone" hidden><input type="checkbox" id="egone"> Auto-dismiss if missed</label>
@@ -392,7 +394,7 @@ import {travel,pick,headline,countdown} from './leave.mjs';
 import {qr} from './qr.mjs';
 import {screen,press,picture,drift} from './tv.mjs';
 const $=i=>document.getElementById(i), esc=s=>s.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
-const groups=[['day','Today'],['week','This week'],['month','This month']];
+const groups=[['day','Today'],['week','This week'],['month','This month'],['ahead','Coming up']];
 // The address ends in #tv, or #tv=ocean to pick a theme, or #tv=ocean,lexend for a font too.
 const [,tv,tvTheme]=location.hash.match(/^#(tv)(?:=([^,]*).*)?$/)??[];
 if(tv){
@@ -410,7 +412,7 @@ const current=()=>{const o=open();return o[turn%o.length]};
 
 // "days" is weekly on the days picked below the menu; the server calls both kinds "week".
 const weekdays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
-$('rep').innerHTML=$('efreq').innerHTML=[['once','Just once'],['day','Every day'],['days','Certain days'],['week','Any day, every week'],['month','Every month']]
+$('rep').innerHTML=$('efreq').innerHTML=[['once','Just once'],['date','Once, on a day'],['day','Every day'],['days','Certain days'],['week','Any day, every week'],['month','Every month']]
   .map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
 // When each part of the day starts, as app.py has it.
 const parts=[['08:00','Morning','This morning'],['12:00','Afternoon','This afternoon'],['17:00','Evening','This evening'],['20:00','Night','Tonight']];
@@ -421,13 +423,17 @@ for(const id of ['days','edays']){
 }
 const picked=id=>[...$(id).querySelectorAll(':checked')].map(b=>+b.value);
 const setDays=(id,list)=>$(id).querySelectorAll('input').forEach(b=>b.checked=list.includes(+b.value));
-const repeat=(menu,box,list)=>{const own=$(menu).value==='days';return {freq:own?'week':$(menu).value,weekdays:own?picked(list):null,dismiss:own&&$(box).checked,at:$(menu==='rep'?'at':'eat').value||null}};
+const repeat=(menu,box,list,due)=>{const often=$(menu).value, own=often==='days';return {freq:own?'week':often==='date'?'once':often,due:often==='date'?$(due).value:null,weekdays:own?picked(list):null,dismiss:own&&$(box).checked,at:$(menu==='rep'?'at':'eat').value||null}};
 // Only a weekday chore can be missed for good, so only it has the auto-dismiss box.
-const showBox=(menu,box,list)=>{
+const isoDay=d=>d.toLocaleDateString('en-CA'); // YYYY-MM-DD
+const showBox=(menu,box,list,due)=>{
+  const now=new Date();
+  $(due).hidden=!($(due).required=$(menu).value==='date');$(due).min=$(due).hidden?'':[isoDay(now),$(due).value||'9'].sort()[0]; // one that was missed keeps its day
+  if(!$(due).value)$(due).value=isoDay(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1));
   $(box).parentElement.hidden=$(list).hidden=$(menu).value!=='days';
   if(!picked(list).length)setDays(list,[(new Date().getDay()+6)%7]);
 };
-$('rep').onchange=()=>showBox('rep','gone','days');$('efreq').onchange=()=>showBox('efreq','egone','edays');
+$('rep').onchange=()=>showBox('rep','gone','days','due');$('efreq').onchange=()=>showBox('efreq','egone','edays','edue');
 
 const mins=[5,10,15,20,25,30,40,45,50,60,75,90,120];
 $('travel').innerHTML+=mins.map(m=>`<option value="${m}">${m} min</option>`).join('');
@@ -515,8 +521,9 @@ function render(){
   if(!items)return;
 
   $('lists').innerHTML=groups.map(([g,title])=>{
-    const own=items.filter(i=>i.group===g).sort((a,b)=>a.done-b.done||a.later-b.later), left=own.filter(i=>!i.done&&!i.later).length;
-    return `<section><h2>${title}<small>${off&&left?'Paused':left?left+' left':own.length?own.every(i=>i.done)?'All done':'Done for today':''}</small></h2>${own.length?'':'<p>Nothing yet.</p>'}<ul>`+(tv?own.filter(i=>!i.done&&!i.later).slice(0,4):own).map(i=>
+    const own=items.filter(i=>i.group===g).sort((a,b)=>a.done-b.done||a.later-b.later), left=g==='ahead'?0:own.filter(i=>!i.done&&!i.later).length;
+    if(g==='ahead'&&(tv||!own.length))return '';
+    return `<section><h2>${title}<small>${off&&left?'Paused':left?left+' left':own.length&&g!=='ahead'?own.every(i=>i.done)?'All done':'Done for today':''}</small></h2>${own.length?'':'<p>Nothing yet.</p>'}<ul>`+(tv?own.filter(i=>!i.done&&!i.later).slice(0,4):own).map(i=>
       `<li class="${i.done?'done':i.later?'moved':''}"><label>${tv?'<i aria-hidden="true">–</i>':`<input type="checkbox" id="i${i.id}" ${i.done?'checked':''}>`}<span><b>${esc(i.name)}</b><small>${esc(tv?parts.find(p=>p[0]===i.at)?.[1]??'':i.note)}</small></span></label>${i.now||i.later?`<button id="l${i.id}" aria-label="${i.later?'Move '+esc(i.name)+' back to today':'Move '+esc(i.name)+' to tomorrow'}">${i.later?'Undo':'Later'}</button>`:''}<button id="e${i.id}" aria-label="Edit ${esc(i.name)}">Edit</button></li>`).join('')+'</ul></section>'}).join('');
   if(focus&&document.activeElement===document.body)$(focus)?.focus();
 }
@@ -556,7 +563,7 @@ $('travel').onchange=e=>{const minutes=e.target.value==='auto'?null:+e.target.va
 const vacation=async(on,until=null)=>{await calendar('/api/vacation',{on,until});await call('GET')};
 $('vac').onclick=$('vacdate').onclick=()=>{
   const d=new Date();d.setDate(d.getDate()+1);
-  $('until').min=d.toLocaleDateString('en-CA'); // YYYY-MM-DD
+  $('until').min=isoDay(d);
   $('until').value=cal.vacation?.until??'';$('vacsave').textContent=cal.vacation?.on?'Save':'Turn on';$('vacation').showModal();
 };
 $('vacform').onsubmit=e=>{e.preventDefault();$('vacation').close();vacation(true,$('until').value||null)};
@@ -621,19 +628,19 @@ $('lists').onclick=e=>{
   const item=items.find(i=>i.id===+e.target.id.slice(1));
   if(e.target.id[0]==='l')return postpone(item,e.target);
   editing=item;
-  $('ename').value=editing.name;$('efreq').value=editing.weekdays?'days':editing.freq;setDays('edays',editing.weekdays??[]);
-  $('egone').checked=editing.dismiss;showBox('efreq','egone','edays');$('eat').value=editing.at??'';$('edit').showModal();
+  $('ename').value=editing.name;$('efreq').value=editing.weekdays?'days':editing.freq==='once'&&editing.due?'date':editing.freq;$('edue').value=editing.freq==='once'&&editing.due||'';setDays('edays',editing.weekdays??[]);
+  $('egone').checked=editing.dismiss;showBox('efreq','egone','edays','edue');$('eat').value=editing.at??'';$('edit').showModal();
 };
 $('add').onsubmit=async e=>{
   e.preventDefault();
   const name=$('new').value;
-  if(name.trim()&&await call('POST','',{name,...repeat('rep','gone','days')})&&$('new').value===name){$('new').value=$('at').value='';$('gone').checked=false}
+  if(name.trim()&&await call('POST','',{name,...repeat('rep','gone','days','due')})&&$('new').value===name){$('new').value=$('at').value='';$('gone').checked=false}
 };
 $('editform').onsubmit=async e=>{
   e.preventDefault();
   const name=$('ename').value;
   $('edit').close();
-  if(name.trim()&&!await call('PATCH','/'+editing.id,{name,...repeat('efreq','egone','edays')}))$('edit').showModal(); // keeps what was typed
+  if(name.trim()&&!await call('PATCH','/'+editing.id,{name,...repeat('efreq','egone','edays','edue')}))$('edit').showModal(); // keeps what was typed
 };
 $('cancel').onclick=()=>$('edit').close();
 $('del').onclick=()=>{if(confirm(`Delete "${editing.name}"? This can't be undone.`)){$('edit').close();call('DELETE','/'+editing.id)}};

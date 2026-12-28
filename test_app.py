@@ -182,6 +182,57 @@ class Board(Base):
         self.assertEqual(self.on(2027, 1, 18)[1:3], (False, True))
         self.assertTrue(self.on(2027, 1, 25)[1])
 
+    def test_one_off_for_a_day(self):
+        wed = date(2027, 1, 13)
+        see = lambda *day: [(i["group"], i["now"], i["note"]) for i in app.listing(self.db, date(2027, *day), "10:00")]
+        app.add(self.db, {"name": "Dentist form", "freq": "once", "due": "2027-01-19"}, wed)
+        i = app.listing(self.db, wed)[0]
+        self.assertEqual((i["freq"], i["due"], i["weekdays"], i["dismiss"]), ("once", "2027-01-19", None, False))
+        self.assertTrue(app.calendar(self.db)["dates"])
+        self.assertEqual(see(1, 1), [("ahead", False, "Just once, on Jan 19.")])
+        self.assertEqual(see(1, 13), [("ahead", False, "Just once, on Tuesday.")])
+        self.assertEqual(see(1, 18), [("ahead", False, "Just once, tomorrow.")])
+        self.assertEqual(see(1, 19), [("day", True, "Just once, today.")])
+        self.assertEqual(see(1, 21), [("day", True, "Just once, since Tuesday.")])  # missed, so it stays
+        self.assertEqual(see(2, 21), [("day", True, "Just once, since Jan 19.")])
+        self.db.commit()
+        self.do((2027, 1, 19, 9), later=True)
+        self.assertEqual(see(1, 19), [("day", False, "Moved to tomorrow.")])
+        self.assertEqual(see(1, 20), [("day", True, "Just once, since Tuesday.")])
+        self.do((2027, 1, 20, 9), done=True)
+        self.assertEqual((see(1, 20), see(1, 21)), ([("day", False, "Done at 9:00 am.")], []))
+        self.do((2027, 1, 20, 9), done=False)
+        self.do((2027, 1, 20, 9), name="Form")  # an older app doesn't know about the day, so it stays
+        self.assertEqual(see(1, 20), [("day", True, "Just once, since Tuesday.")])
+        self.do((2027, 1, 20, 9), freq="once", due="2027-01-30")
+        self.assertEqual(see(1, 20), [("ahead", False, "Just once, on Jan 30.")])
+        self.do((2027, 1, 20, 9), done=True)  # early
+        self.assertEqual((see(1, 20)[0][0], see(1, 21)), ("day", []))
+        self.do((2027, 1, 20, 9), due="2027-01-31")  # another day starts over
+        self.assertEqual(see(1, 21), [("ahead", False, "Just once, on Jan 31.")])
+        for bad in ("2027-01-19", "soon", "2027-1-5", "", 5, True, ["2027-01-30"]):
+            with self.assertRaises(ValueError):
+                self.do((2027, 1, 20, 9), due=bad)
+            self.db.rollback()
+        # Away over its day: nothing is wanted then, and it is there afterwards
+        app.set_vacation(self.db, {"on": True}, date(2027, 1, 30))
+        self.assertEqual(see(1, 31), [("day", False, "Just once, today.")])
+        app.set_vacation(self.db, {"on": False}, date(2027, 2, 2))
+        self.db.commit()
+        self.assertEqual(see(2, 2), [("day", True, "Just once, since Sunday.")])
+        self.do((2027, 2, 2, 9), freq="week", weekdays=[2])
+        self.assertEqual(app.listing(self.db, date(2027, 2, 2))[0]["due"], "2027-02-03")
+        self.do((2027, 2, 2, 9), freq="once", weekdays=None)
+        self.assertEqual(app.listing(self.db, date(2027, 2, 2))[0]["due"], None)
+        self.do((2027, 2, 2, 9), freq="day", due="2027-03-01")
+        self.assertEqual(see(2, 2), [("day", True, "Every day.")])
+        app.add(self.db, {"name": "B", "freq": "once", "due": "2027-02-20"}, wed)
+        app.add(self.db, {"name": "C", "freq": "once", "due": "2028-02-10"}, wed)
+        app.add(self.db, {"name": "D", "freq": "once", "due": "2027-02-10"}, wed)
+        self.assertEqual([(i["name"], i["note"]) for i in app.listing(self.db, date(2027, 2, 2)) if i["group"] == "ahead"],
+                         [("D", "Just once, on Feb 10."), ("B", "Just once, on Feb 20."), ("C", "Just once, on Feb 10, 2028.")])
+        app.check_rows({"items": [dict(r) for r in self.db.execute("SELECT * FROM items")], "travel": [], "settings": []})
+
     def test_later_moves_one_time_only(self):
         app.add(self.db, {"name": "Bins", "freq": "week", "weekdays": [6]}, date(2027, 1, 12))
         self.db.commit()
