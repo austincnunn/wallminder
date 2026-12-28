@@ -27,7 +27,7 @@ one HTML page. This page is enough to make a small change. People can use it too
 
 ## Run a test copy
 
-You need Python 3.14 or later. From this folder, once:
+You need Python 3.15 or later. From this folder, once:
 
     python3 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements.txt
 
@@ -54,7 +54,7 @@ A home address in a test copy sends real questions to the map services. Leave it
     check/all.sh
 
 It takes about 35 seconds. You should see one line that ends with `OK` for each of the 9 groups in `test_app.py`, and one with `fail 0`. A
-missing line is a failure too. If the app's code is next to this folder, there is also a line `apps: ok`. You need Python 3.14 and Node 22 or later. On Debian and Ubuntu, also install `tzdata-legacy`. It runs these at the same time:
+missing line is a failure too. If the app's code is next to this folder, there is also a line `apps: ok`. You need Python 3.15 and Node 22 or later. On Debian and Ubuntu, also install `tzdata-legacy`. It runs these at the same time:
 
 - `.venv/bin/python -m unittest`: the server. One class or test: `.venv/bin/python -m unittest test_app.Board`
 - `node --test`: the countdown rules and the QR code
