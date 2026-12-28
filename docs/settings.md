@@ -20,6 +20,8 @@ Click "Settings" at the bottom of the board. On a phone, Settings opens as a lis
 | Alerts | "On this device" | Sends alerts to this browser. See [Get alerts](alerts.md). | This device |
 | | "ntfy", "Pushover", "Home Assistant" | Sends alerts through one of these services. | The board |
 | Pookie Mode | "Turn on Pookie Mode" | Shows a red screen when you move a chore too many times. See [Pookie Mode](use.md#pookie-mode). | The board |
+| Wall TV | "At night" | Makes the TVs dark at night. See [Make the TV dark at night](devices.md#make-the-tv-dark-at-night). | All TVs |
+| | "Show art instead of the board" | Shows paintings or pictures from space on the TVs. See [Show art on the TV](devices.md#show-art-on-the-tv). | All TVs |
 | Devices and sign-in | The list of devices | Shows who is signed in. See [Add devices](devices.md). | The board |
 | | "Your account" | Changes the name and the password. See [Your account](account.md). | The board |
 | | "Authenticator app" | Asks for a code after the password. | The board |

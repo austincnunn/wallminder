@@ -40,6 +40,7 @@ import backup
 import caldav
 import maps
 import net
+import tv
 import webcal
 
 VERSION = "1.0.2"
@@ -49,7 +50,7 @@ SCHEMA = 3  # raise it with every change to the tables, which also has to work o
 DB = os.environ.get("DB_PATH", "data/board.db")
 PORT = int(os.environ.get("PORT") or 8020)
 NAME = os.environ.get("BOARD_NAME") or "Wallminder"  # on the page's title
-FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/leave.mjs": ("leave.mjs", "text/javascript; charset=utf-8"),
+FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/leave.mjs": ("leave.mjs", "text/javascript; charset=utf-8"), "/tv.mjs": ("tv.mjs", "text/javascript; charset=utf-8"),
          "/qr.mjs": ("qr.mjs", "text/javascript; charset=utf-8"), "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
          **{f"/icon-{n}.png": (f"icons/icon-{n}.png", "image/png") for n in (180, 192, 512)},
          "/themes.json": ("themes.json", "application/json"),
@@ -425,6 +426,13 @@ def set_pookie(db, body):
     auth.put(db, "pookie", json.dumps(body))
 
 
+def set_tv(db, body):
+    if not tv.good(body):
+        raise ValueError("Choose when the TV goes dark, with two different times, and which pictures it may show")
+    auth.put(db, "tv", json.dumps(body))
+    wake.set()  # to look up where home is
+
+
 def due_day(r, today):
     """The day a weekday chore is wanted, or None. Auto-dismiss skips a missed one, after the day Later moved it to."""
     if r["due"] and r["dismiss"] and today.isoformat() > max(r["due"], r["later"] or ""):
@@ -599,11 +607,13 @@ def calendar(db):
     away, hide = vacation(db), hides_all_day(db)
     # old: a web calendar failed. Kept apart from state, which the iPhone's alerts wait for.
     # backup_failed: Settings says why.
+    events = [e | {"manual": manual.get(e["title"]), "auto": auto.get(e["address"]) if e["drives"] else None,
+                   "live": maps.live.get((e["address"], e["start"])) if e["drives"] else None} for e in everything() if not (hide and e["all_day"])]
     return {"backup_failed": bool(backup.state(db)["error"]), "state": state(), "old": not all(f["ok"] for f in webcal.listing()) or bool(caldav.cache["checked"]) and time.time() * 1000 - caldav.cache["checked"] > 1_200_000, "checked": caldav.cache["checked"], "cushion": maps.CUSHION, "clock": CLOCK,
             "drives_by": "google" if maps.FINDER == "google" else "osm",
             "vacation": {"on": bool(away), "until": away and away["until"]}, "hide_all_day": hide, "pookie": auth.saved(db, "pookie", json.dumps(POOKIE)),
-            "events": [e | {"manual": manual.get(e["title"]), "auto": auto.get(e["address"]) if e["drives"] else None,
-                            "live": maps.live.get((e["address"], e["start"])) if e["drives"] else None} for e in everything() if not (hide and e["all_day"])]}
+            "tv": tv.shown(auth.saved(db, "tv", json.dumps(tv.FIRST)), maps.home_place() or tv.city(os.environ.get("TZ") or ""), events, maps.CUSHION, datetime.now()),
+            "events": events}
 
 
 def check():
@@ -613,6 +623,8 @@ def check():
         maps.fill(db, [e["address"] for e in everything() if e["drives"] and not e["shared"] and not e["all_day"]])
         maps.check_traffic([e for e in calendar(db)["events"]
                             if e["auto"] and e["manual"] is None and not e["shared"] and not e["all_day"]])
+        if auth.saved(db, "tv", json.dumps(tv.FIRST))["night"] in ("sun", "art"):
+            maps.settle()
 
 
 def keep_fresh():
@@ -700,6 +712,8 @@ def good_setting(name, value):
         return backup.good_schedule(value)
     if name == "pookie":
         return good_pookie(value)
+    if name == "tv":
+        return tv.good(value)
     if name == "webcals":
         return len(value) <= 100 and all(texts(f, "url", "name") and like_link(f["url"])
                                         and all(isinstance(f.get(k, True), bool) for k in ("travel", "mine")) for f in value) and ids(value)
@@ -709,7 +723,7 @@ def good_setting(name, value):
         return isinstance(value, dict) and len(value) <= 1000 and all(isinstance(v, bool) for v in value.values())
 
 
-KNOWN = {"home", "google_key", "finder", "router", "clock", "zone", "hide_all_day", "last_id", "vacation", "backup", "webcals", "accounts", "whose", "pookie"}
+KNOWN = {"home", "google_key", "finder", "router", "clock", "zone", "hide_all_day", "last_id", "vacation", "backup", "webcals", "accounts", "whose", "pookie", "tv"}
 
 
 def like_link(url):
@@ -831,7 +845,7 @@ class Handler:
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.answer = status, [
             ("Content-Type", kind), ("Content-Length", str(len(data))),
-            ("Cache-Control", "max-age=604800" if kind == "font/woff2" else "no-store"),
+            ("Cache-Control", "private, max-age=2592000" if kind == "image/webp" else "max-age=604800" if kind == "font/woff2" else "no-store"),
             ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
             ("X-Robots-Tag", "noindex"),  # search engines leave it out
             ("Connection", "close"),  # one question each, so nobody can hide a second one in the first
@@ -877,6 +891,8 @@ class Handler:
                     return self.reply(*self.door(db, me, path, query))
                 if not me:
                     raise auth.Refused(401, "Sign in first")
+                if self.command == "GET" and path.startswith("/api/art/"):
+                    return self.art(path.removeprefix("/api/art/"))
                 if me["look"] and (self.command, self.path) not in {("GET", "/api/items"), ("GET", "/api/calendar")}:
                     raise auth.Refused(403, "This device can only look")
                 self.board(db, me)
@@ -886,6 +902,11 @@ class Handler:
             self.reply(400, {"error": str(e)})
         except KeyError:
             self.reply(404, {"error": "That item is gone"})
+
+    def art(self, name):
+        if name not in {p["id"] for p in tv.pictures()}:
+            return self.reply(404, {"error": "Not found"})
+        self.reply(200, (tv.ART / f"{name}.webp").read_bytes(), "image/webp")
 
     def door(self, db, me, path, query):
         """Signing in and out, the only part of the API that is open to everyone."""
@@ -1014,7 +1035,7 @@ class Handler:
             result = change_alerts(db, self.path, self.body(), me)
             db.commit()
             return self.reply(200, result)
-        cal = {("GET", "/api/calendar"), ("POST", "/api/travel"), ("POST", "/api/vacation"), ("POST", "/api/all-day"), ("POST", "/api/pookie"), ("POST", "/api/refresh"), ("POST", "/api/calendars"), ("POST", "/api/accounts"), ("GET", "/api/settings"), ("POST", "/api/settings")}
+        cal = {("GET", "/api/calendar"), ("POST", "/api/travel"), ("POST", "/api/vacation"), ("POST", "/api/all-day"), ("POST", "/api/pookie"), ("POST", "/api/tv"), ("POST", "/api/refresh"), ("POST", "/api/calendars"), ("POST", "/api/accounts"), ("GET", "/api/settings"), ("POST", "/api/settings")}
         m = re.fullmatch(r"/api/items(?:/(\d{1,18}))?", self.path)
         action = (self.command, bool(m and m[1]))
         if (self.command, self.path) not in cal and (not m or action not in {("GET", False), ("POST", False), ("PATCH", True), ("DELETE", True)}):
@@ -1035,6 +1056,8 @@ class Handler:
                 set_all_day(db, self.body())
             elif self.path == "/api/pookie":
                 set_pookie(db, self.body())
+            elif self.path == "/api/tv":
+                set_tv(db, self.body())
             elif self.path == "/api/vacation":
                 set_vacation(db, self.body())
             elif self.command == "POST":

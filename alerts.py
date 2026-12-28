@@ -28,14 +28,21 @@ WEBHOOK = re.compile(r"(https?://[^/]+)/api/webhook/([\w-]{1,200})", re.ASCII)  
 PUBLIC_WEBHOOK = re.compile(r"https://[^/]+/[^/]{20,}")  # what Home Assistant Link gives out
 
 
+def travel(e, cushion):
+    """Minutes to allow before an event, as in leave.mjs."""
+    if e["manual"] is not None:
+        return e["manual"]
+    drive = e["auto"] if e["live"] is None else e["live"]
+    return drive + cushion if drive else 0
+
+
 def coming(events, items, cushion, starts, choice, now, clock):
     """The alerts to have out by now, as (which one, title, body, place, seconds it stays useful).
     `starts` is when the chore day starts. Vacation mode is already in `items`: nothing on them is wanted then."""
     out, stamp, today = [], now.timestamp(), (now - timedelta(hours=starts)).date()
     if choice["leave"]:
         for e in events:
-            drive = e["auto"] if e["live"] is None else e["live"]
-            minutes = e["manual"] if e["manual"] is not None else drive + cushion if drive else 0
+            minutes = travel(e, cushion)
             start = e["start"] / 1000
             leave = start - minutes * 60
             if e["shared"] or e["all_day"] or not minutes or not leave - EARLY <= stamp < min(leave + LATE, start):

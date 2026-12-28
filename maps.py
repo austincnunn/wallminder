@@ -31,6 +31,7 @@ NEW = 20  # addresses to look up in one round, every 5 minutes, so a flood of ev
 DAILY = 100  # addresses to ask Google about in a day, since it can cost money
 CUSHION = 15  # minutes added to automatic drives, for getting out the door, parking and check-in
 
+PLACE = None, None  # a home address with the service that was asked, and where it is
 live = {}  # (address, event start) -> minutes with traffic
 failed = {}  # (home, address) -> when a lookup failed, so the others get their turn before it is tried again
 asked_at = {}  # (address, event start) -> when Google was last asked about traffic
@@ -72,6 +73,23 @@ def find(address, finder=""):
     query = urlencode({"address": address, "benchmark": "Public_AR_Current", "format": "json"})
     found = get(f"{CENSUS}?{query}")["result"]["addressMatches"]
     return (f'{found[0]["coordinates"]["x"]:.5f},{found[0]["coordinates"]["y"]:.5f}', str(found[0].get("matchedAddress", ""))[:300]) if found else None
+
+
+def settle():
+    """Find out where home is, once, for the sun. Google finds it too, but doesn't let anyone keep the answer."""
+    global PLACE
+    asked = home, finder = HOME, FINDER
+    if home and finder not in ("google", "off") and PLACE[0] != asked:
+        try:
+            lon, lat = (locate(home, finder) or ",").split(",")
+        except Exception as e:  # tried again in the next round
+            return print("Looking up home failed:", type(e).__name__, file=sys.stderr, flush=True)
+        PLACE = asked, (float(lat), float(lon)) if lat else None
+
+
+def home_place():
+    """Latitude and longitude, or None while they are unknown."""
+    return PLACE[1] if PLACE[0] == (HOME, FINDER) else None
 
 
 def locate(address, finder=""):

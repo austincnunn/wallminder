@@ -16,7 +16,7 @@ one HTML page. This page is enough to make a small change. People can use it too
   problem. It must be well reviewed, still maintained, and under a license that fits the AGPL, and it needs ready-made files for Intel, AMD and ARM. Pin it
   with its hashes in `requirements.txt`, together with every package it needs, and add them to `CREDITS.md`. Don't rewrite a part that works only because a package exists.
 - Never ask for passwords, keys or tokens in chat, and never write them in a file that git keeps.
-- There is also an iPhone and Apple TV app, whose code isn't public. It has its own copy of `themes.json`, the countdown rules in `leave.mjs`, and `PARTS`
+- There is also an iPhone and Apple TV app, whose code isn't public. It has its own copy of `themes.json`, the rules in `leave.mjs` and `tv.mjs`, and `PARTS`
   and `DAY_STARTS` in `app.py`, and the times of alerts in `alerts.py`. If you change one of those, say so in your pull request, so that the app can follow.
 - If the board contacts a new address, or sends something new, add it to `docs/privacy.md`.
 - If words on the screen change, look for them in `docs/` and `README.md`, and change them there too. The guides quote buttons and messages.
@@ -44,7 +44,7 @@ It keeps running until you stop it, so start it in the background if you need th
   `test`.
 - Put `READY=1` in front of the command to skip the setup. The first time, it makes an account, and prints its name, its password and a key for checking the API with `curl`. They keep working until you delete the `.db` file. Everyone always has to sign in.
 - If a port is already in use, someone else's program is there. Leave it alone and pick other numbers.
-- `index.html`, `leave.mjs`, `qr.mjs`, `sw.js` and `themes.json` are read again on each visit, so refresh the page to see a change. For the Python files, stop the copy and
+- `index.html`, `leave.mjs`, `tv.mjs`, `qr.mjs`, `sw.js` and `themes.json` are read again on each visit, so refresh the page to see a change. For the Python files, stop the copy and
   start it again.
 
 A home address in a test copy sends real questions to the map services. Leave it empty, or use a public building.
@@ -57,7 +57,7 @@ It takes about 35 seconds. You should see one line that ends with `OK` for each 
 missing line is a failure too. If the app's code is next to this folder, there is also a line `apps: ok`. You need Python 3.15 and Node 22 or later. On Debian and Ubuntu, also install `tzdata-legacy`. It runs these at the same time:
 
 - `.venv/bin/python -m unittest`: the server. One class or test: `.venv/bin/python -m unittest test_app.Board`
-- `node --test`: the countdown rules and the QR code
+- `node --test`: the countdown rules, the wall TV and the QR code
 
 There are no automatic tests for the page itself, so open it in a test copy, at phone width too.
 
@@ -93,9 +93,12 @@ GitHub does both by itself, with the files in `.github/workflows/`:
 | `net.py` | Limits on slow and huge answers from other servers |
 | `index.html` | The whole page: styles, markup and script |
 | `leave.mjs` | Which appointment is next, and what the countdown says |
+| `tv.mjs` | What a wall TV shows when, and what a press on its remote does |
+| `tv.py` | When a wall TV goes dark, wakes or shows art, with sundown and sunup |
+| `art/` | The pictures for a wall TV. `art.json` says where each one is from. Only add what anyone may use, and credit it in `CREDITS.md` |
 | `qr.mjs` | Makes the QR code for adding a phone |
 | `themes.json` | The themes. The tests check that each one is readable |
-| `test_app.py`, `leave.test.mjs`, `qr.test.mjs` | The tests |
+| `test_app.py`, `leave.test.mjs`, `tv.test.mjs`, `qr.test.mjs` | The tests |
 | `install/compose.yaml` | The one file that people download |
 | `docker-compose.yml` | Builds a board from this folder instead. Its service is `day-board`, its data is in `data/`, and options go in `.env` |
 | `docs/`, `README.md` | The guides, for people who have never used Docker. `docs/README.md` is the start page and also gives the wiki its sidebar |
@@ -120,6 +123,8 @@ Keep these as they are unless the change is about them.
 - Nobody can turn signing in off. There is one account for now. Devices and codes already say whose they are, so that more can follow.
 - Only a proxy named in `PROXY` is believed about who a visitor is.
 - A backup never holds the account, devices, sign-in service or alerts.
+- A wall TV moves everything a little each minute. The server works out all times for 7 days, so the TV apps need no sun and no address. The Apple TV and
+  Android apps follow the same rules as `tv.mjs`, and boards without `tv` in `/api/calendar` only get the moving.
 - Alerts follow the same rules as the countdown, and the iPhone app has a copy of them. They are off until someone turns them on.
 - Before a change to the database's layout, raise `SCHEMA` in `app.py`. The board then saves a copy first, and an older version refuses newer data.
 - When the iPhone and Apple TV app needs something new from the API, raise `API` in `app.py`. When a change stops older apps from working, raise

@@ -29,5 +29,35 @@ Wallminder uses these, with thanks. Each keeps its own license, and Wallminder's
 - **Outlook's names for time zones** from the Unicode CLDR, © 1991-2026 Unicode, Inc., under the
   [Unicode License v3](UNICODE-LICENSE.txt)
 
+## Pictures for a wall TV
+
+All of them are cut to the shape of a TV and made smaller.
+
+**Paintings.** The Metropolitan Museum of Art gives these away under [CC0](https://creativecommons.org/publicdomain/zero/1.0/), as part of its
+[Open Access](https://www.metmuseum.org/policies/image-resources) collection:
+
+- [Under the Wave off Kanagawa](https://www.metmuseum.org/art/collection/search/45434), Katsushika Hokusai, around 1831
+- [Wheat Field with Cypresses](https://www.metmuseum.org/art/collection/search/436535), Vincent van Gogh, 1889
+- [The Rocky Mountains, Lander's Peak](https://www.metmuseum.org/art/collection/search/10154), Albert Bierstadt, 1863
+- [The Harvesters](https://www.metmuseum.org/art/collection/search/435809), Pieter Bruegel the Elder, 1565
+- [Northeaster](https://www.metmuseum.org/art/collection/search/11130), Winslow Homer, 1895
+- [Heart of the Andes](https://www.metmuseum.org/art/collection/search/10481), Frederic Edwin Church, 1859
+- [The Horse Fair](https://www.metmuseum.org/art/collection/search/435702), Rosa Bonheur, 1852 to 1855
+- [The Oxbow](https://www.metmuseum.org/art/collection/search/10497), Thomas Cole, 1836
+
+**Space.** NASA's pictures are [generally not under copyright](https://www.nasa.gov/nasa-brand-center/images-and-media/), and the Space Telescope
+Science Institute lets people use its own [as in the public domain](https://www.stsci.edu/copyright). Neither endorses Wallminder:
+
+- [Cosmic Cliffs in the Carina Nebula](https://images.nasa.gov/details/carina_nebula), NASA, ESA, CSA, STScI
+- [Saturn, seen by Cassini](https://images.nasa.gov/details/PIA06193), NASA/JPL/Space Science Institute
+- [The Blue Marble](https://images.nasa.gov/details/as17-148-22727), NASA, crew of Apollo 17
+- [A pillar of gas in the Carina Nebula](https://images.nasa.gov/details/GSFC_20171208_Archive_e002076), NASA, ESA, M. Livio and the Hubble 20th Anniversary Team (STScI)
+- [Earthset from Orion](https://images.nasa.gov/details/art002e021278), NASA, crew of Artemis II
+- [Sombrero galaxy](https://images.nasa.gov/details/PIA15226), NASA/STScI/AURA
+- [City lights and northern lights](https://images.nasa.gov/details/iss029e012564), NASA/Mike Fossum
+- [Southern lights over the Indian Ocean](https://images.nasa.gov/details/iss074e0672747), NASA/Jessica Meir
+
+## Names
+
 Google Maps is optional and used with your own key. Google, Outlook, iCloud, Fastmail, Nextcloud, Authelia, Cloudflare and Tailscale belong to their owners, who
 have nothing to do with Wallminder.

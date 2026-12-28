@@ -139,7 +139,7 @@ a.btn{display:grid;place-items:center;text-decoration:none;color:inherit}
 #pookie p{color:#fff;font-size:18px;overflow-wrap:anywhere}#pookie .acts{justify-content:center;margin:0}#pookie .btn{border-color:#fff}#pookie .main{background:#fff;color:#b3001b}#pookie :focus-visible{outline-color:#fff}
 @media(prefers-reduced-motion:no-preference){#pookie[open]{animation:pfade .3s}#pookie svg{animation:psway 2.4s ease-in-out infinite}#lip{animation:plip .5s ease-in-out infinite alternate}#tear{animation:ptear 2.4s ease-in infinite}#pookie h2{animation:psway 3.6s ease-in-out infinite reverse}}
 @keyframes pfade{from{opacity:0}}@keyframes psway{0%,100%{transform:rotate(-1.5deg)}50%{transform:rotate(1.5deg)}}@keyframes plip{to{transform:translateY(1.5px)}}@keyframes ptear{0%{transform:none;opacity:0}20%{opacity:1}100%{transform:translateY(26px);opacity:0}}
-[data-tab=pookie] :is(textarea,select){width:100%;margin:8px 0}textarea{font:inherit;color:inherit;border:2px solid var(--ink);border-radius:22px;background:var(--card);padding:10px 16px;resize:vertical}#pkmsg{color:var(--ink);font-weight:600;font-size:16px}#pkmsg:empty{display:none}
+:is([data-tab=pookie],[data-tab=tv]) :is(textarea,select){width:100%;margin:8px 0}[data-tab=tv] .until{margin-bottom:8px}[data-tab=tv] h4{margin:20px 0 8px}textarea{font:inherit;color:inherit;border:2px solid var(--ink);border-radius:22px;background:var(--card);padding:10px 16px;resize:vertical}#pkmsg{color:var(--ink);font-weight:600;font-size:16px}#pkmsg:empty{display:none}
 .tv #door{cursor:auto;max-width:620px}.tv #door :is(form,button){display:flex}.tv #door .btn{justify-content:center;align-items:center}
 
 @media(min-width:640px){.hero{display:grid;grid-template-columns:var(--clock) 1fr;gap:32px}#lists{grid-template-columns:repeat(3,1fr)}}
@@ -152,6 +152,9 @@ a.btn{display:grid;place-items:center;text-decoration:none;color:inherit}
 .tv :is(form,button,#trip,#foot,.acts){display:none}
 .tv :is(h3,#when,li b,.top li b){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tv #lists{margin-top:16px}
+#wall{position:fixed;inset:0;background:#000;overflow:hidden}
+#wall img{position:absolute;inset:-2%;width:104%;height:104%;object-fit:cover}#wall.dim img{opacity:.35}
+#wall b{position:absolute;color:#4d4d4d;font:800 var(--clock)/1 var(--big),sans-serif;white-space:nowrap}
 .tv #lists label{min-height:36px;padding:0}.tv #lists i{font-style:normal;font-weight:600}
 .tv #lists label span{flex:1;display:flex;justify-content:space-between;align-items:baseline;gap:12px}.tv #lists label small{flex:none}
 </style>
@@ -190,6 +193,7 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
   <div id="lists"></div>
   <div class="acts" id="foot"><button class="btn" id="vac">Vacation mode</button><button class="btn" id="opensettings">Settings</button></div>
 </main>
+<div id="wall" hidden><img alt=""><b></b></div>
 <section id="door" aria-labelledby="dh" hidden>
   <h1 id="dh"></h1><p id="open" hidden>This connection isn't encrypted, so others on the way could read your password. Put the board behind https before you sign in from here. The guide <a href="https://github.com/austincnunn/wallminder/blob/main/docs/internet.md" target="_blank" rel="noreferrer">Open the board to the internet</a> says how.</p><p id="dmsg" role="alert"></p>
   <form id="setupform"><p>Welcome. Set up this board with its setup code. The server shows it in its log, or right after a password reset.</p>
@@ -223,7 +227,7 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
   <h2 id="pktext"></h2><p id="pkwhat"></p>
   <div class="acts"><button class="btn main" type="button" id="pkdo">Fine, I'll do it</button><button class="btn" type="button" id="pkskip">Sorry, Pookie. Skip it</button></div></dialog>
 <dialog id="settings" aria-labelledby="sh"><header><h2 id="sh">Settings</h2><button class="btn" type="button" id="sback">All settings</button><button class="btn" type="button" id="sclose">Close</button></header>
-<div class="panes"><nav id="tabs" aria-label="Settings"><button value="theme">Theme and font</button><button value="clock">Clock and time zone</button><button value="home">Home and maps</button><button value="calendars">Calendars</button><button value="alerts">Alerts</button><button value="pookie">Pookie Mode</button><button value="devices" id="signin">Devices and sign-in</button><button value="backups">Backups</button><button value="about">About</button></nav>
+<div class="panes"><nav id="tabs" aria-label="Settings"><button value="theme">Theme and font</button><button value="clock">Clock and time zone</button><button value="home">Home and maps</button><button value="calendars">Calendars</button><button value="alerts">Alerts</button><button value="pookie">Pookie Mode</button><button value="tv">Wall TV</button><button value="devices" id="signin">Devices and sign-in</button><button value="backups">Backups</button><button value="about">About</button></nav>
 <form id="settingsform" novalidate>
   <section data-step="1"><label for="newpass">Choose another password</label><input id="newpass" type="password" autocomplete="new-password" maxlength="1000">
   <p>Your password is saved. Leave this empty to keep it, or type a new one of at least 8 characters.</p></section>
@@ -303,6 +307,19 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
   <p>This is the same on every phone and computer. Leave the text empty to get the first one back.</p>
   <div class="acts"><button class="btn main" type="button" id="pksave">Save</button><button class="btn" type="button" id="pktry">Show me</button></div>
   <p id="pkmsg" role="status"></p></section>
+  <section data-tab="tv"><h3>Wall TV</h3>
+  <p>These count for every TV. A picture that stays on a screen for too long can burn into it, so on a TV the board always moves a little each minute.</p>
+  <label for="tvnight">At night</label><select id="tvnight"><option value="off">Keep the board on</option><option value="sun">Dark from sundown to sunup</option><option value="set">Dark between two times</option><option value="art">Dimmed art, then dark at bedtime</option></select>
+  <label class="until" id="tvfroml"><span></span> <input type="time" id="tvfrom"></label>
+  <label class="until" id="tvtol">Until <input type="time" id="tvto"></label>
+  <p>Sundown and sunup are those of your home address, or else of the biggest city in your time zone. A dark screen only shows a dim clock, in a new place each minute. The board comes back an hour before you have to leave for something. Any button on the remote brings it back for 5 minutes.</p>
+  <h4>Art</h4>
+  <label class="gone"><input type="checkbox" id="tvart"> Show art instead of the board</label>
+  <p>Any button on the remote brings the board back, and the OK button on the board goes back to art. The board also comes back an hour before you have to leave for something. The picture changes each hour.</p>
+  <label class="gone"><input type="checkbox" id="tvpaintings"> Paintings</label>
+  <label class="gone"><input type="checkbox" id="tvspace"> Space</label>
+  <div class="acts"><button class="btn main" type="button" id="tvsave">Save</button></div>
+  <p id="tvmsg" role="status"></p></section>
   <section data-tab="devices"><h3>Devices and sign-in</h3>
   <ul id="devices"></ul>
   <label for="dpass">Your password, to add a phone or computer, or remove a device</label><input id="dpass" type="password" autocomplete="current-password" maxlength="1000">
@@ -365,6 +382,7 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
 <script type="module">
 import {travel,pick,headline,countdown} from './leave.mjs';
 import {qr} from './qr.mjs';
+import {screen,press,picture,drift} from './tv.mjs';
 const $=i=>document.getElementById(i), esc=s=>s.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const groups=[['day','Today'],['week','This week'],['month','This month']];
 // The address ends in #tv, or #tv=ocean to pick a theme, or #tv=ocean,lexend for a font too.
@@ -373,6 +391,8 @@ if(tv){
   document.documentElement.className='tv';
   document.querySelector('main').inert=true;
   (onresize=()=>document.documentElement.style.zoom=innerWidth/1280)();
+  onkeydown=e=>{if(!e.repeat)pressed(e.key==='Enter')};
+  onclick=()=>pressed(true);
 }
 onhashchange=()=>location.reload();
 let items=null, cal={state:'off',events:[]}, up, turn=0, seq=0, writing=0, editing, stale=false, unsaved=false;
@@ -436,11 +456,42 @@ function renderCalendar(now){
   $('blocks').innerHTML=mine.filter(e=>!e.all_day&&pc(e.end)>pc(e.start)).map(e=>`<i style="left:${pc(e.start)}%;width:${pc(e.end)-pc(e.start)}%"></i>`).join('');
 }
 
+// On a TV: move everything a little each minute, and show art or a dark screen over the board.
+let me={board:false,until:0,again:0};
+try{me.board=localStorage.wall==='board'}catch{}
+function pressed(ok){
+  if(!cal.tv||!$('door').hidden)return;
+  me=press($('wall').firstChild.src?cal.tv:noArt(),me,Date.now(),ok);
+  try{localStorage.wall=me.board?'board':'art'}catch{}
+  render();
+}
+function wall(now){
+  const {x,y,left,top}=drift(now), by=`${x*4/3}px ${y*4/3}px`, box=$('wall'), [img,b]=box.children; // a TV's page is 1280 wide
+  document.querySelector('main').style.translate=$('door').style.translate=img.style.translate=by;
+  let what=cal.tv&&$('door').hidden?screen(cal.tv,me,now):'board';
+  if(cal.tv?.art.pictures.length&&(cal.tv.art.on||what==='dim'))hang('/api/art/'+picture(cal.tv.art,now).id); // also behind the board, so that it is ready
+  if((what==='art'||what==='dim')&&!img.src)what=screen(noArt(),me,now);
+  const dark=what==='night';
+  box.className=what;box.hidden=what==='board';img.hidden=box.hidden||dark;b.hidden=!dark;
+  if(dark){b.textContent=$('clock').textContent;b.style.left=left*(box.clientWidth-b.offsetWidth)+'px';b.style.top=top*(box.clientHeight-b.offsetHeight)+'px'}
+}
+// The picture before stays until the new one is here. Without any, the TV goes on as if there were none, and tries again in the next round.
+const noArt=()=>({...cal.tv,art:{...cal.tv.art,pictures:[]}});
+let hanging='';
+async function hang(src){
+  const old=$('wall').firstChild, img=new Image();
+  if(old.getAttribute('src')===src||hanging===src)return;
+  hanging=img.src=src;
+  try{await img.decode();$('wall').firstChild.replaceWith(img);render()}catch{}
+  if(hanging===src)hanging='';
+}
+
 function render(){
   const focus=document.activeElement?.id, now=new Date();
   $('clock').textContent=clock(now).replace(/ .*/,'');
   $('hours').innerHTML=(cal.clock==='24'?['06:00','12:00','18:00','24:00']:['6 am','noon','6 pm','midnight']).map(h=>`<span>${h}</span>`).join('');
   $('date').textContent=now.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
+  if(tv)wall(+now);
   const p=Math.max(0,(now.getHours()*60+now.getMinutes()-360)/10.8); // the strip runs 6 am to midnight
   $('sun').style.left=p+'%';$('sun').style.bottom=32+28*Math.sin(p/100*Math.PI)+'px';$('past').style.width=p+'%';
   $('msg').textContent=unsaved?"That didn't save. Check your connection and try again.":stale?"Can't reach the server, so this list may be out of date.":cal.backup_failed?"The last backup didn't work. Open Settings, then Backups, to see why.":'';
@@ -527,6 +578,18 @@ $('pksave').onclick=async()=>{
   $('pkmsg').textContent=s.error??(s.pookie.on?'Saved. Pookie is watching.':'Saved. Pookie is off.');
 };
 $('pktry').onclick=()=>disappoint($('pksays').value.trim()||$('pksays').placeholder,'This is only a rehearsal. Nothing gets skipped.');
+const tvTimes=()=>{const n=$('tvnight').value;$('tvfroml').hidden=n!=='set'&&n!=='art';$('tvtol').hidden=n!=='set';$('tvfroml').firstChild.textContent=n==='art'?'Bedtime':'From'};
+$('tvnight').onchange=tvTimes;
+const showTv=()=>{
+  const s=cal.tv?.settings;$('tvmsg').textContent='';
+  if(s){$('tvnight').value=s.night;$('tvfrom').value=s.from;$('tvto').value=s.to;for(const k of ['art','paintings','space'])$('tv'+k).checked=s[k];tvTimes()}
+};
+$('tvsave').onclick=async()=>{
+  const s=await ask('/api/tv',{night:$('tvnight').value,from:$('tvfrom').value,to:$('tvto').value,art:$('tvart').checked,paintings:$('tvpaintings').checked,space:$('tvspace').checked});
+  if(!s.error){cal.tv=s.tv;showTv()}
+  const [from]=s.tv?.dim[0]??s.tv?.night[0]??[], [,to]=s.tv?.night[0]??[];
+  $('tvmsg').textContent=s.error??'Saved.'+(from?` Tonight is from ${at(from)} to ${at(to)}.`:'');
+};
 $('later').onclick=e=>postpone(current(),e.target);
 $('skip').onclick=()=>{turn++;render()};
 $('lists').onchange=e=>call('PATCH','/'+e.target.id.slice(1),{done:e.target.checked});
@@ -596,6 +659,7 @@ function section(name,list){
   if(name==='devices')ask('/api/access').then(showAccess);
   if(name==='alerts')alerts();
   if(name==='pookie')showPookie();
+  if(name==='tv')showTv();
 }
 $('tabs').onclick=e=>{if(e.target.value){section(e.target.value);if($('tabs').offsetWidth===0)$('sback').focus()}};
 $('sback').onclick=()=>{section(tab,true);$('tabs').querySelector('[aria-current]').focus()};

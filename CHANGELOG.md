@@ -2,6 +2,14 @@
 
 Newest first. The number is the one in Settings, under About.
 
+## 1.1.0, December 2026
+
+- On a wall TV, the board moves a little each minute, so that it can't burn into the screen
+- A wall TV can go dark at night, from sundown to sunup or between two times you pick. It then only shows a dim clock that keeps moving, and the
+  board comes back an hour before you have to leave for something. It's off until you turn it on, in Settings under Wall TV
+- A wall TV can show art instead of the board: eight famous paintings and eight pictures from space, a new one each hour. Any button on the
+  remote brings the board back
+
 ## 1.0.2, December 2026
 
 - Pick a font for each device, next to the theme in Settings: Standard, Atkinson Hyperlegible, Lexend, Bitter or Shantell Sans. The board serves them

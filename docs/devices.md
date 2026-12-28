@@ -62,7 +62,49 @@ If the TV shows the board before you enter the code, the TV is signed in with th
 2. Open Settings, then "Devices and sign-in". Click "Sign out here".
 3. Do the procedure again.
 
+A picture that stays on a screen for a long time can damage the screen. Thus the board on a TV moves a small distance each minute.
+
 To use a different theme or font on the TV, see [More options](options.md#change-the-theme-or-the-font-on-a-wall-tv).
+
+## Make the TV dark at night
+
+1. On a phone or computer, open Settings, then "Wall TV".
+2. Below "At night", select one of these:
+   - "Dark from sundown to sunup"
+   - "Dark between two times"
+   - "Dimmed art, then dark at bedtime". The art starts at sundown, and the TV is dark from bedtime to sunup.
+3. If you see a field for a time, enter the time.
+4. Click "Save".
+
+**Result:** The board shows the times for tonight. At night, the TV is black and shows only a dim clock. The clock moves each minute.
+
+The board comes back in these conditions:
+
+- You must leave for one of your own events in 60 minutes or less. The board then stays until the event starts.
+- You push a button on the remote. The board then stays for 5 minutes.
+
+The board calculates sundown and sunup from your home address. It uses the largest city in your time zone if one of these is true:
+
+- There is no home address.
+- "Map services" is "Off", or Google finds the addresses.
+
+If it does not know a city, night is from 8 pm to 7 am.
+
+## Show art on the TV
+
+1. On a phone or computer, open Settings, then "Wall TV".
+2. Select "Show art instead of the board".
+3. Select "Paintings", "Space" or both.
+4. Click "Save".
+
+**Result:** The TV shows a picture, and a different one each hour. The pictures come from your board, not from the internet.
+
+- To see the board, push a button on the remote. The board stays.
+- To see the art again, push the OK button. On a computer, push Enter or click.
+
+The board also comes back 60 minutes before you must leave for one of your own events. When the event starts, the art comes back.
+
+[Credits](../CREDITS.md#pictures-for-a-wall-tv) has a list of the pictures.
 
 ## Remove a device
 

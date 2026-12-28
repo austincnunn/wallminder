@@ -11,6 +11,7 @@
 - **Reads the calendar you have.** Google, Outlook, iCloud, Fastmail, Nextcloud and others. It never changes them.
 - **Alerts you** on phones and computers, or through ntfy, Pushover or Home Assistant.
 - **Works on every screen.** Phones, tablets, computers and a wall TV show the same board, in six themes and five fonts, light or dark.
+- **Looks good on the wall.** A TV can go dark from sundown to sunup, or show paintings and pictures from space until you need the board.
 - **Has Pookie Mode.** Skip the same chore too often and a sad bear has something to say. It's off until you ask for it.
 - **Stays yours.** No tracking and no subscription, and [one page](docs/privacy.md) lists everything that leaves your computer. It backs itself up every day.
 

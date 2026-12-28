@@ -4,8 +4,9 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends tzdata-legacy && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt ./
 RUN pip install --no-cache-dir --no-deps --require-hashes --only-binary :all: -r requirements.txt
-COPY LICENSE UNICODE-LICENSE.txt alerts.py app.py auth.py backup.py caldav.py ics.py maps.py net.py push.py webcal.py zones.py index.html leave.mjs qr.mjs sw.js themes.json ./
+COPY LICENSE UNICODE-LICENSE.txt alerts.py app.py auth.py backup.py caldav.py ics.py maps.py net.py push.py tv.py webcal.py zones.py index.html leave.mjs tv.mjs qr.mjs sw.js themes.json ./
 COPY fonts ./fonts
+COPY art ./art
 COPY icons ./icons
 # A new volume takes over this owner, so the board can write without admin rights.
 RUN mkdir data && chown 1000:1000 data

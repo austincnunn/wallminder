@@ -34,6 +34,7 @@ import ics
 import maps
 import net
 import push
+import tv
 import webcal
 
 
@@ -221,6 +222,70 @@ class Board(Base):
         self.do((2027, 1, 16, 9), done=True)
         self.do((2027, 1, 16, 9), later=True)  # nothing to skip
         self.assertEqual(skips(), 0)
+
+    def test_wall_tv(self):
+        self.assertEqual(app.calendar(self.db)["tv"], {"night": [], "dim": [], "wake": [], "settings": tv.FIRST,
+                                                       "art": {"on": False, "pictures": [{k: p[k] for k in ("id", "title", "by")} for p in tv.pictures()]}})
+        mine = tv.FIRST | {"night": "set", "from": "22:30", "to": "06:00", "paintings": False}
+        app.set_tv(self.db, mine)
+        self.assertEqual(app.calendar(self.db)["tv"]["settings"], mine)
+        self.assertTrue(app.good_setting("tv", auth.get(self.db, "tv")))
+        for bad in (None, [], {}, tv.FIRST | {"night": "x"}, tv.FIRST | {"night": []}, tv.FIRST | {"from": "24:00"}, tv.FIRST | {"to": 7}, tv.FIRST | {"art": 1},
+                    tv.FIRST | {"night": "set", "to": "22:00"}, tv.FIRST | {"more": 1}):
+            with self.assertRaises(ValueError, msg=bad):
+                app.set_tv(self.db, bad)
+        for p in tv.pictures():
+            self.assertTrue((tv.ART / f"{p['id']}.webp").is_file() and p["from"].startswith("https://"), p)
+
+    def test_nights(self):
+        new_york, first = (40.71, -74.01), datetime(2026, 12, 28, 12)
+        self.addCleanup(app.use_zone, os.environ.get("TZ"))
+        app.use_zone("America/New_York")
+        near = lambda t, *want: self.assertLess(abs(t - datetime(*want)), timedelta(minutes=3), t)
+        up, down = tv.sun(first.date(), new_york)
+        near(up, 2026, 12, 28, 7, 20)
+        near(down, 2026, 12, 28, 16, 36)
+        near(tv.sun(date(2026, 6, 21), new_york)[1], 2026, 6, 21, 20, 31)
+        night, dim = tv.nights(tv.FIRST | {"night": "art", "from": "22:00"}, new_york, first)
+        self.assertEqual((dim[1], night[1][0]), ((down, datetime(2026, 12, 28, 22)), datetime(2026, 12, 28, 22)))
+        near(night[1][1], 2026, 12, 29, 7, 20)
+        # A bedtime after midnight is on the next day
+        self.assertEqual(tv.nights(tv.FIRST | {"night": "art", "from": "00:30"}, new_york, first)[0][1][0], datetime(2026, 12, 29, 0, 30))
+        # Without a place, or where the sun stays up, there are fixed times
+        for place in (None, (78.2, 15.6)):
+            self.assertEqual(tv.nights(tv.FIRST | {"night": "sun"}, place, first)[0][1], (datetime(2026, 12, 28, 20), datetime(2026, 12, 29, 7)))
+        s = tv.FIRST | {"night": "set", "from": "22:00", "to": "07:00"}
+        self.assertEqual(tv.nights(s, None, first)[0][0], (datetime(2026, 12, 27, 22), datetime(2026, 12, 28, 7)))
+        self.assertEqual(tv.nights(s | {"from": "01:00"}, None, first)[0][1], (datetime(2026, 12, 28, 1), datetime(2026, 12, 28, 7)))
+        self.assertEqual(tv.city("Europe/London"), (51.50833333333333, -0.12527777777777777))
+        self.assertEqual([tv.city(z) for z in ("", "Nowhere/Else", "../x")], [None] * 3)
+
+    def test_a_tv_wakes_before_you_leave(self):
+        now = datetime(2026, 12, 28, 12)
+        ms = lambda *t: round(datetime(2026, 12, 28, *t).timestamp() * 1000)
+        e = {"start": ms(18), "shared": "", "all_day": False, "manual": None, "auto": 20, "live": None}
+        wakes = lambda *events: tv.shown(tv.FIRST, None, events, 15, now)["wake"]
+        self.assertEqual(wakes(e, e | {"auto": None}, e | {"manual": 10}), [[ms(16, 25), ms(18)], [ms(17), ms(18)], [ms(16, 50), ms(18)]])
+        self.assertEqual(wakes(e | {"shared": "Sam"}, e | {"all_day": True}, e | {"start": ms(11)}), [])
+
+    def test_where_home_is(self):
+        with mock.patch.multiple(maps, HOME="1 Main St", FINDER="", PLACE=(None, None)), mock.patch.object(maps, "locate", side_effect=OSError) as locate:
+            with contextlib.redirect_stderr(io.StringIO()) as log:
+                maps.settle()
+            self.assertEqual((maps.home_place(), log.getvalue()), (None, "Looking up home failed: OSError\n"))
+            locate.side_effect, locate.return_value = None, "-74.01,40.71"
+            maps.settle()
+            maps.settle()
+            self.assertEqual((maps.home_place(), locate.call_count), ((40.71, -74.01), 2))
+            maps.HOME = "2 New St"
+            self.assertIsNone(maps.home_place())
+            for maps.FINDER in ("google", "off"):
+                maps.settle()
+            self.assertEqual((maps.home_place(), locate.call_count), (None, 2))
+            maps.FINDER, locate.return_value = "", None  # nobody knows it
+            maps.settle()
+            maps.settle()
+            self.assertEqual((maps.home_place(), locate.call_count), (None, 3))
 
     def test_pookie_mode(self):
         self.assertEqual(app.calendar(self.db)["pookie"], app.POOKIE)
@@ -628,7 +693,7 @@ class Backups(Base):
         backup.make(app.DB, good)
         cases = [("backup", '{"every":"day","at":"03:00","keep":0}'), ("backup", "[1]"), ("backup", '{"at":"x"}'), ("vacation", '{"from":"2020-01-01","until":5}'),
                  ("home", b"\xff"), ("clock", "13"), ("zone", "Nowhere"), ("finder", "http://127.0.0.1:1/cgi?reboot=1&"), ("router", "file:///etc"), ("finder", "http://[x"), ("router", "google"),
-                 ("whose", "[]"), ("last_id", "x"), ("hide_all_day", "no"), ("pookie", '{"on":true}'), ("webcals", "{"), ("webcals", "[1]"), ("webcals", '[{"id":"<b>","url":"https://x.example","name":"x"}]'),
+                 ("whose", "[]"), ("last_id", "x"), ("hide_all_day", "no"), ("pookie", '{"on":true}'), ("tv", '{"night":"sun"}'), ("webcals", "{"), ("webcals", "[1]"), ("webcals", '[{"id":"<b>","url":"https://x.example","name":"x"}]'),
                  ("webcals", '[{"id":1,"url":"http:///x","name":"x"}]'), ("webcals", '[{"id":1,"url":"file:///x","name":"x"}]')]
         for name, value in cases:
             bad.unlink(missing_ok=True)
@@ -1933,6 +1998,16 @@ class SignIn(Base):
         self.db.execute("UPDATE devices SET seen = seen - ?", (auth.KEEP + 1,))
         self.db.commit()
         self.assertEqual(d("GET", "/api/items")[0], 401)
+
+    def test_art_is_for_every_device_that_is_signed_in(self):
+        owner = self.owner()
+        tv_set = self.joined(owner, True)
+        body = tv.FIRST | {"art": True, "space": False}
+        self.assertEqual([d("POST", "/api/tv", body)[0] for d in (self.device(), tv_set, owner)], [401, 403, 200])
+        art = tv_set("GET", "/api/calendar")[1]["tv"]["art"]
+        self.assertEqual((art["on"], len(art["pictures"])), (True, 8))
+        # The answer isn't JSON, so ask for it by hand.
+        self.assertEqual([self.device()("GET", "/api/art/great-wave")[0], tv_set("GET", "/api/art/../board")[0], tv_set("GET", "/api/art/")[0]], [401, 404, 404])
 
     def test_codes_and_a_tv_that_only_looks(self):
         owner = self.owner()

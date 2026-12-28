@@ -1,0 +1,18 @@
+[
+ {"id": "great-wave", "set": "paintings", "title": "Under the Wave off Kanagawa", "by": "Katsushika Hokusai, around 1831", "from": "https://www.metmuseum.org/art/collection/search/45434"},
+ {"id": "cosmic-cliffs", "set": "space", "title": "Cosmic Cliffs in the Carina Nebula", "by": "NASA, ESA, CSA, STScI", "from": "https://images.nasa.gov/details/carina_nebula"},
+ {"id": "wheat-field", "set": "paintings", "title": "Wheat Field with Cypresses", "by": "Vincent van Gogh, 1889", "from": "https://www.metmuseum.org/art/collection/search/436535"},
+ {"id": "saturn", "set": "space", "title": "Saturn, seen by Cassini", "by": "NASA/JPL/Space Science Institute", "from": "https://images.nasa.gov/details/PIA06193"},
+ {"id": "rocky-mountains", "set": "paintings", "title": "The Rocky Mountains, Lander's Peak", "by": "Albert Bierstadt, 1863", "from": "https://www.metmuseum.org/art/collection/search/10154"},
+ {"id": "blue-marble", "set": "space", "title": "The Blue Marble", "by": "NASA, crew of Apollo 17", "from": "https://images.nasa.gov/details/as17-148-22727"},
+ {"id": "harvesters", "set": "paintings", "title": "The Harvesters", "by": "Pieter Bruegel the Elder, 1565", "from": "https://www.metmuseum.org/art/collection/search/435809"},
+ {"id": "mystic-mountain", "set": "space", "title": "A pillar of gas in the Carina Nebula", "by": "NASA, ESA, M. Livio and the Hubble 20th Anniversary Team (STScI)", "from": "https://images.nasa.gov/details/GSFC_20171208_Archive_e002076"},
+ {"id": "northeaster", "set": "paintings", "title": "Northeaster", "by": "Winslow Homer, 1895", "from": "https://www.metmuseum.org/art/collection/search/11130"},
+ {"id": "earthset", "set": "space", "title": "Earthset from Orion", "by": "NASA, crew of Artemis II", "from": "https://images.nasa.gov/details/art002e021278"},
+ {"id": "heart-of-the-andes", "set": "paintings", "title": "Heart of the Andes", "by": "Frederic Edwin Church, 1859", "from": "https://www.metmuseum.org/art/collection/search/10481"},
+ {"id": "sombrero", "set": "space", "title": "Sombrero galaxy", "by": "NASA/STScI/AURA", "from": "https://images.nasa.gov/details/PIA15226"},
+ {"id": "horse-fair", "set": "paintings", "title": "The Horse Fair", "by": "Rosa Bonheur, 1852 to 1855", "from": "https://www.metmuseum.org/art/collection/search/435702"},
+ {"id": "city-lights", "set": "space", "title": "City lights and northern lights", "by": "NASA/Mike Fossum", "from": "https://images.nasa.gov/details/iss029e012564"},
+ {"id": "oxbow", "set": "paintings", "title": "The Oxbow", "by": "Thomas Cole, 1836", "from": "https://www.metmuseum.org/art/collection/search/10497"},
+ {"id": "aurora", "set": "space", "title": "Southern lights over the Indian Ocean", "by": "NASA/Jessica Meir", "from": "https://images.nasa.gov/details/iss074e0672747"}
+]
