@@ -29,5 +29,7 @@ internet](docs/internet.md) shows. These are known limits and not new problems:
   connections one of them has open, so that is up to the proxy.
 - The filter that keeps phone numbers and PINs out of map searches can't catch every one.
 - The database and the backups aren't encrypted.
+- Whoever runs the board can read what everyone on it has, in a backup or in the database.
+- Someone the owner invited can make the board contact other computers on its network, by adding a calendar or an alert service with such an address. Only invite people you would let on that network.
 - A browser sends the board's sign-in cookie to every other program on the same computer that it opens by the same name or number address, whatever
   its port. So only run programs there that you trust.

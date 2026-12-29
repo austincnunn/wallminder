@@ -1,5 +1,5 @@
-"""Who may use the board: an account with a password and an optional authenticator app, codes for phones and TVs, and an optional OpenID
-Connect service.
+"""Who may use the board: an account for each person with a password and an optional authenticator app, codes for phones and TVs, and an
+optional OpenID Connect service. The first account is the owner's, who alone changes what is for the whole board and invites the others.
 
 Every signed-in browser, phone or TV is a row in `devices`, which keeps only a hash of its key and says whose it is. Look-only ones
 can't change anything. Codes and passwords are never written to the log, except the setup code, which is how the owner gets it.
@@ -31,6 +31,8 @@ PROXY = [name for name in re.split(r"[\s,]+", os.environ.get("PROXY", "")) if na
 KEEP = 400 * 86400  # seconds: how long an unused device stays signed in, and the longest browsers keep a cookie
 CODE_MINUTES = 10
 CODES = 5  # waiting at once, so that guessing stays hopeless
+PEOPLE = 20
+OWN = {"vacation", "hide_all_day", "pookie", "webcals", "accounts", "whose", "pushes", "alerted", "ntfy", "pushover", "hass"}  # settings that each person has
 
 
 class Refused(Exception):
@@ -58,20 +60,46 @@ def init(db):
         totp TEXT,
         totp_last INTEGER NOT NULL DEFAULT 0,
         spare TEXT NOT NULL DEFAULT '[]')""")
-    for table in ("devices", "codes"):
-        if "account" not in {c["name"] for c in db.execute(f"PRAGMA table_info({table})")}:
-            db.execute(f"ALTER TABLE {table} ADD COLUMN account INTEGER")
+    # alone: a TV that shows only the person it belongs to, also while the board is a family's.
+    # password: empty until someone who was invited, or whose sign-in was reset, chooses one. sso: their name or address at the other service.
+    for table, name, kind in (("devices", "account", "INTEGER"), ("codes", "account", "INTEGER"), ("devices", "alone", "INTEGER NOT NULL DEFAULT 0"),
+                              ("codes", "alone", "INTEGER NOT NULL DEFAULT 0"), ("accounts", "sso", "TEXT NOT NULL DEFAULT ''")):
+        if name not in {c["name"] for c in db.execute(f"PRAGMA table_info({table})")}:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
     if password := get(db, "password"):  # one for the whole home, before there were accounts
         id = db.execute("INSERT INTO accounts (name, password) VALUES ('', ?)", (password,)).lastrowid
         db.execute("UPDATE devices SET account = ?", (id,))
         db.execute("UPDATE codes SET account = ?", (id,))
         drop(db, "password")
+    if not owner(db):  # there always is one, so that everything on the board belongs to someone. Without a password, the board isn't set up yet
+        db.execute("INSERT INTO accounts (name, password) VALUES ('', '')")
 
 
 def owner(db):
-    """The board's account, or None before the setup."""
-    # shortcut: there is only one for now. With more, `login` has to look for the name, and `sso_finish` for the person.
+    """The first account. It can't be removed, so it stays the same one."""
     return db.execute("SELECT * FROM accounts ORDER BY id LIMIT 1").fetchone()
+
+
+def is_owner(db, me):
+    return bool(me and not me["look"] and me["account"] == owner(db)["id"])
+
+
+def person(db, id):
+    return db.execute("SELECT * FROM accounts WHERE id = ?", (id,)).fetchone()
+
+
+def named(db, name):
+    """The account with this name, however it is written."""
+    return next((a for a in people(db) if a["name"].casefold() == name.casefold()), None)
+
+
+def people(db):
+    return db.execute("SELECT * FROM accounts ORDER BY id").fetchall()
+
+
+def family(db):
+    """Whether chores can be for everyone and a TV shows everyone. Off, nobody sees anything of the others."""
+    return get(db, "family") == "yes"
 
 
 def number(text):
@@ -147,13 +175,20 @@ def visitor(peer, passed_on=""):
     return str(ipaddress.ip_network((ip, 56), strict=False)) if ip and ip.version == 6 else str(ip or peer)
 
 
+def whose(db, name):
+    """Who a setting belongs to: 0 for the whole board, or the person that `db` is for."""
+    if name in OWN and not db.person:
+        raise RuntimeError(f"Whose {name}?")  # a mistake in the code, which must not show or save someone else's
+    return db.person if name in OWN else 0
+
+
 def get(db, name):
-    row = db.execute("SELECT value FROM settings WHERE name = ?", (name,)).fetchone()
+    row = db.execute("SELECT value FROM settings WHERE account = ? AND name = ?", (whose(db, name), name)).fetchone()
     return row and row[0]
 
 
 def put(db, name, value):
-    db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (name, value))
+    db.execute("INSERT OR REPLACE INTO settings (account, name, value) VALUES (?, ?, ?)", (whose(db, name), name, value))
 
 
 def saved(db, name, empty):
@@ -163,7 +198,7 @@ def saved(db, name, empty):
 
 def drop(db, *names):
     for name in names:
-        db.execute("DELETE FROM settings WHERE name = ?", (name,))
+        db.execute("DELETE FROM settings WHERE account = ? AND name = ?", (whose(db, name), name))
 
 
 def digest(secret):
@@ -256,8 +291,7 @@ def guess(way, address):
 # Checking a password or asking another service takes a moment, in which someone may have been thrown out.
 
 def ways(db):
-    account = owner(db)
-    return [account and (account["id"], account["name"], account["password"], account["totp"]), get(db, "password_off"), get(db, "sso")]
+    return [[(a["id"], a["name"], a["password"], a["totp"], a["sso"]) for a in people(db)], get(db, "password_off"), get(db, "sso")]
 
 
 def unchanged(db, before):
@@ -278,9 +312,10 @@ def verify_password(db, body, me):
     """Checks the current password before any slow step, and returns the sign-in state as it was."""
     if not isinstance(body, dict) or not body.get("password"):
         raise ValueError("Enter your current password too")
-    password, before, account = word(body, "password"), ways(db), owner(db)
-    if not account:  # the password was reset meanwhile
-        raise Refused(401, "Sign in first")
+    before, account = ways(db), person(db, me["account"])
+    if not account["password"]:
+        raise ValueError("First choose a password, under Your account")
+    password = word(body, "password")
     with guess("change", me["id"]):  # by device, since a stolen one can come from many addresses
         if not right_password(account["password"], password):
             raise Refused(403, "That isn't your current password")
@@ -315,8 +350,12 @@ def scrambled(password):
     return f"{salt.hex()}:{stretch(password, salt).hex()}"
 
 
-def add_account(db, name, password):
-    return db.execute("INSERT INTO accounts (name, password) VALUES (?, ?)", (name, scrambled(password))).lastrowid
+def first_account(db, name, password):
+    """Gives the owner's account its name and password, and returns its number."""
+    id = owner(db)["id"]
+    db.execute("UPDATE accounts SET name = ? WHERE id = ?", (name, id))
+    set_password(db, id, password)
+    return id
 
 
 def set_password(db, account, password):
@@ -334,8 +373,16 @@ def account_name(body):
     return unicodedata.normalize("NFC", word(body, "name", 60)).strip()
 
 
+def free_name(db, name, me=None):
+    """Refuses a name that someone else has, since people sign in with it."""
+    other = named(db, name)
+    if other and other["id"] != me:
+        raise ValueError("Someone on this board already has that name")
+    return name
+
+
 def right_password(saved, password):
-    salt, saved = map(bytes.fromhex, saved.split(":"))
+    salt, saved = map(bytes.fromhex, (saved or "00:00").split(":"))  # without one it is never right, but takes as long
     return hmac.compare_digest(stretch(password, salt), saved)
 
 
@@ -354,36 +401,44 @@ def new_setup_code(db):
 
 def start(db):
     """Printed when the server starts."""
-    if not owner(db):
+    if not owner(db)["password"]:
         return f"To set up this board, open it in a browser and enter this setup code: {new_setup_code(db)}"
 
 
 def reset(db):
-    """Signs everyone out, removes the account, and forgets the other service, all alerts and any map server of someone's own, since an intruder may have changed
-    them, and starts over with a new setup code. Chores and other settings stay."""
-    drop(db, "password_off", "sso", "pushes", "ntfy", "pushover", "hass")
+    """Signs the owner out and forgets their password, the other service, their alerts and any map server of someone's own, since an intruder may have
+    changed them, and starts over with a new setup code. Chores, other settings and the other people stay."""
+    drop(db, "password_off", "sso")
     db.execute("UPDATE settings SET value = 'off' WHERE name IN ('finder', 'router') AND value LIKE 'http%'")
-    db.execute("DELETE FROM accounts")
-    db.execute("DELETE FROM devices")
-    db.execute("DELETE FROM codes")
+    lock_out(db, owner(db)["id"])
     db.execute("DELETE FROM drives")  # found by that map server
     forget_friends()
     return new_setup_code(db)
 
 
+def lock_out(db, account):
+    """Signs someone out everywhere and forgets their password, authenticator app and alerts. What they have on the board stays."""
+    db.execute("UPDATE accounts SET password = '', totp = NULL, totp_last = 0, spare = '[]' WHERE id = ?", (account,))
+    db.execute("DELETE FROM settings WHERE account = ? AND name IN ('pushes', 'ntfy', 'pushover', 'hass')", (account,))
+    db.execute("DELETE FROM devices WHERE account = ?", (account,))
+    db.execute("DELETE FROM codes WHERE account = ?", (account,))
+    forget_friends()
+
+
 def setup(db, body, address):
-    """Makes the account and returns its number."""
+    """Gives the owner a name and password, and returns the number of their account."""
     code, name = word(body, "code"), account_name(body)
-    if owner(db):
+    if owner(db)["password"]:
         raise Refused(403, "This board is already set up")
     with guess("setup", address):
         if not hmac.compare_digest(digest(bare(code)), get(db, "setup_code") or ""):
             raise Refused(403, "That isn't the setup code. Use the newest one: a restart or a password reset makes a new code.")
     password = new_password(body)
+    free_name(db, name, owner(db)["id"])
     # Only one of two people setting it up at once may win.
     if not db.execute("DELETE FROM settings WHERE name = 'setup_code' AND value = ?", (digest(bare(code)),)).rowcount:
         raise Refused(403, "This board is already set up")
-    return add_account(db, name, password)
+    return first_account(db, name, password)
 
 
 fresh = ("", 0)  # the key of the device that set the board up, and when
@@ -394,27 +449,29 @@ def is_fresh(me):
 
 
 def choose_again(db, body, me):
-    """Another password, for someone who goes back in the setup. Only that same device may, for an hour."""
-    if not is_fresh(me):
+    """Another password, for someone who goes back in the setup. Only that same device may, for an hour. Or the first one of someone who was invited."""
+    if me["look"] or not is_fresh(me) and person(db, me["account"])["password"]:
         raise Refused(403, "It's too late to change the password here. Do it in Settings, under Devices and sign-in.")
     password = new_password(body)
     still(db, me)
+    if not is_fresh(me) and person(db, me["account"])["password"]:  # another device of theirs was faster
+        raise Refused(403, "You already have a password. Change it in Settings, under Devices and sign-in.")
     set_password(db, me["account"], password)
-    db.execute("DELETE FROM devices WHERE via = 'password' AND id != ?", (me["id"],))  # whoever used the other one
-    db.execute("DELETE FROM codes")  # which may have made one to come back with
+    db.execute("DELETE FROM devices WHERE via = 'password' AND account = ? AND id != ?", (me["account"], me["id"]))  # whoever used the other one
+    db.execute("DELETE FROM codes WHERE account = ?", (me["account"],))  # which may have made one to come back with
     forget_friends()
 
 
 def login(db, body, address):
     """The number of the account, or None if only the code from its authenticator app is missing."""
-    name, password, before, account = account_name(body), word(body, "password"), ways(db), owner(db)
-    if not account:
+    name, password, before, first = account_name(body), word(body, "password"), ways(db), owner(db)
+    if not any(a["password"] for a in people(db)):
         raise Refused(403, "This board isn't set up yet")
+    account = named(db, name) or (None if first["name"] else first)  # who has no name yet chooses it now
     if get(db, "password_off"):
         raise Refused(403, "Password sign-in is turned off")
     with guess("password", address):
-        right = right_password(account["password"], password)  # also for a wrong name, or the time it takes would tell
-        if not right or account["name"] and account["name"].casefold() != name.casefold():
+        if not right_password(account and account["password"], password):  # also for a wrong name, or the time it takes would tell
             raise Refused(403, "That name or password is wrong")
     if account["totp"] and "code" not in body:
         return None
@@ -432,13 +489,50 @@ def change_account(db, body, me):
     if not isinstance(body.get("others"), bool):
         raise ValueError("others must be true or false")
     sure(db, body, me)
+    free_name(db, name, me["account"])
     db.execute("UPDATE accounts SET name = ? WHERE id = ?", (name, me["account"]))
     if new:
         set_password(db, me["account"], new)
     if body["others"]:
-        db.execute("DELETE FROM devices WHERE id != ?", (me["id"],))
+        db.execute("DELETE FROM devices WHERE account = ? AND id != ?", (me["account"], me["id"]))
         forget_friends()
-    db.execute("DELETE FROM codes")  # one of them may have made one to come back with
+    db.execute("DELETE FROM codes WHERE account = ?", (me["account"],))  # one of them may have made one to come back with
+
+
+# The other people. Only the owner gets to these.
+
+def change_people(db, body, me):
+    """Invites someone, gives them a new way in, says who they are at the other service, or removes them with all they have on the board.
+    Returns a code for them, if they need one."""
+    if not isinstance(body, dict):
+        raise ValueError("Expected a person")
+    id, service = body.get("id"), body.get("sso")
+    if service is not None and (not isinstance(service, str) or len(service) > 300):
+        raise ValueError("That name is too long")
+    name = account_name(body) if id is None else None
+    sure(db, body, me)
+    if name:
+        if len(people(db)) >= PEOPLE:
+            raise ValueError("That's the most people the board can hold")
+        id = db.execute("INSERT INTO accounts (name, password) VALUES (?, '')", (free_name(db, name),)).lastrowid
+        return make_code(db, id)
+    if type(id) is not int or id == me["account"] or not person(db, id):
+        raise ValueError("That person is gone")
+    if service is not None:
+        service = service.strip()
+        if service and any(a["sso"].casefold() == service.casefold() and a["id"] != id for a in people(db)):
+            raise ValueError("Someone else on this board already has that name there")
+        db.execute("UPDATE accounts SET sso = ? WHERE id = ?", (service, id))
+        db.execute("DELETE FROM devices WHERE via = 'sso' AND id != ?", (me["id"],))  # they may have come in as someone else
+        return None
+    lock_out(db, id)
+    if body.get("remove") is not True:
+        return make_code(db, id)
+    if family(db):  # what is for everyone stays
+        db.execute("UPDATE items SET account = ? WHERE account = ? AND shared", (me["account"], id))
+    for table in ("items", "travel", "settings"):
+        db.execute(f"DELETE FROM {table} WHERE account = ?", (id,))
+    db.execute("DELETE FROM accounts WHERE id = ?", (id,))
 
 
 # Codes from an authenticator app, by RFC 6238
@@ -523,42 +617,48 @@ def who(db, headers):
     return me or None
 
 
-def add_device(db, headers, via, account, look=False, name=None):
+def add_device(db, headers, via, account, look=False, name=None, alone=False):
     """A new key, which only the device itself keeps."""
     now = int(time.time())
     if old := key_in(headers):  # signing in again replaces the last time
         db.execute("DELETE FROM devices WHERE key = ?", (digest(old),))
     db.execute("DELETE FROM devices WHERE seen <= ?", (now - KEEP,))
     key = secrets.token_urlsafe(32)
-    db.execute("INSERT INTO devices (key, name, look, via, seen, account) VALUES (?, ?, ?, ?, ?, ?)",
-               (digest(key), (name or device_name(headers.get("User-Agent", "")))[:80], int(look), via, now, account))
+    db.execute("INSERT INTO devices (key, name, look, via, seen, account, alone) VALUES (?, ?, ?, ?, ?, ?, ?)",
+               (digest(key), (name or device_name(headers.get("User-Agent", "")))[:80], int(look), via, now, account, int(alone)))
     return key
 
 
 def new_code(db, body, me):
     if not isinstance(body, dict) or not isinstance(body.get("look"), bool):
         raise ValueError("look must be true or false")
-    look = body["look"]
+    look, alone = body["look"], body.get("alone", False)
+    if not isinstance(alone, bool):
+        raise ValueError("alone must be true or false")
     if not look and not is_fresh(me):
         sure(db, body, me)
     else:
         still(db, me)
+    return make_code(db, me["account"], look, alone)
+
+
+def make_code(db, account, look=False, alone=False):
     now = int(time.time())
     db.execute("DELETE FROM codes WHERE expires <= ?", (now,))
     db.execute("DELETE FROM codes WHERE code NOT IN (SELECT code FROM codes ORDER BY expires DESC LIMIT ?)", (CODES - 1,))
     code = f"{secrets.randbelow(10**8):08d}"
-    db.execute("INSERT OR REPLACE INTO codes (code, look, expires, account) VALUES (?, ?, ?, ?)", (digest(code), int(look), now + CODE_MINUTES * 60, me["account"]))
+    db.execute("INSERT OR REPLACE INTO codes (code, look, expires, account, alone) VALUES (?, ?, ?, ?, ?)", (digest(code), int(look), now + CODE_MINUTES * 60, account, int(alone)))
     return f"{code[:4]} {code[4:]}"
 
 
 def join(db, body, address):
-    """Trades a code, once, for the account it is from and whether the new device may only look."""
+    """Trades a code, once, for the account it is from, whether the new device may only look, and whether it shows only that person."""
     code = bare(word(body, "code"))
     with guess("code", address):
-        found = db.execute("DELETE FROM codes WHERE code = ? AND expires > ? RETURNING account, look", (digest(code), int(time.time()))).fetchone()
+        found = db.execute("DELETE FROM codes WHERE code = ? AND expires > ? RETURNING account, look, alone", (digest(code), int(time.time()))).fetchone()
         if not found:
             raise Refused(403, "That code is wrong or too old. Make a new one in Settings on a signed-in device.")
-    return found["account"], bool(found["look"])
+    return found["account"], bool(found["look"]), bool(found["alone"])
 
 
 # Signing in with another service, by OpenID Connect
@@ -594,6 +694,7 @@ def set_sso(db, body, me):
     if isinstance(body, dict) and body.get("off") is True:
         sure(db, body, me)
         drop(db, "sso", "password_off")  # the password is the only way in again
+        db.execute("UPDATE accounts SET sso = ''")
     else:
         old = sso(db) or {}
         new = {name: word(body, name, 300).strip() for name in ("name", "address", "client", "board")}
@@ -631,6 +732,8 @@ def set_sso(db, body, me):
                        "post": "client_secret_basic" not in methods}
         confirm(db, me, before)
         put(db, "sso", json.dumps(new))
+        if old and new["issuer"] != old["issuer"]:
+            db.execute("UPDATE accounts SET sso = ''")  # the same name can be someone else there
     # The guest list may have changed, so the others sign in again. A device that joined with a code stays, and the page says so.
     db.execute("DELETE FROM codes")
     db.execute("DELETE FROM devices WHERE via = 'sso' AND id != ?", (me["id"],))
@@ -667,7 +770,7 @@ def sso_start(db):
 
 
 def sso_finish(db, query, headers, address):
-    """The name of the person coming back from the service. Raises when anything is off."""
+    """The account of the person coming back from the service, and their name there. Raises when anything is off."""
     if not asking.acquire(blocking=False):
         raise Refused(429, "Too many are signing in right now")
     try:
@@ -702,9 +805,9 @@ def come_back(db, query, headers, address):
         if more.get("sub") != claims["sub"]:
             raise ValueError("the answers are about different people")
         claims |= more
-    name = guest(claims, s)
+    account, name = guest(claims, s, [a for a in people(db) if a["sso"]])
     unchanged(db, before)
-    return name
+    return account or owner(db)["id"], name
 
 
 def check_token(token, s, nonce):
@@ -726,15 +829,16 @@ def check_token(token, s, nonce):
     return claims
 
 
-def guest(claims, s):
-    """The board's own list decides. An address counts only when the service has checked it, so a user name that looks like
-    an address doesn't count at all."""
+def guest(claims, s, others=()):
+    """Their account and name. The names that the owner gave the `others` go first. Whoever is on the service's own list gets in as the owner, which is None.
+    An address counts only when the service has checked it, so a user name that looks like an address doesn't count at all."""
     name, mail, groups = claims.get("preferred_username"), claims.get("email"), claims.get("groups")
     mail = mail if claims.get("email_verified") is True and isinstance(mail, str) and mail.isascii() else None
     groups = groups if isinstance(groups, list) else []
-    if (isinstance(name, str) and "@" not in name and name in s["people"] or mail and mail.lower() in [p.lower() for p in s["people"]]
-            or any(g in s["groups"] for g in groups if isinstance(g, str))):
-        return name if isinstance(name, str) else mail or claims["sub"]
+    is_in = lambda names: isinstance(name, str) and "@" not in name and name in names or mail and mail.lower() in [n.lower() for n in names]
+    found = next((a["id"] for a in others if is_in([a["sso"]])), None)
+    if found or is_in(s["people"]) or any(g in s["groups"] for g in groups if isinstance(g, str)):
+        return found, name if isinstance(name, str) else mail or claims["sub"]
     raise Refused(403, "not on the list")
 
 
@@ -742,14 +846,21 @@ def guest(claims, s):
 
 def session(db, me):
     s = sso(db)
-    return {"role": me and ("look" if me["look"] else "full"), "setup": not owner(db),
+    return {"role": me and ("look" if me["look"] else "full"), "setup": not owner(db)["password"], "owner": is_owner(db, me),
+            "choose": bool(me and not me["look"] and me["via"] == "code" and not person(db, me["account"])["password"] and not get(db, "password_off")),  # a password
             "password": not get(db, "password_off"), "sso": s and {"name": s["name"], "start": s["board"] + "/api/sso/start"} or None}
 
 
 def access(db, me):
-    s, account = sso(db), owner(db)
-    return {"account": {"name": account["name"], "authenticator": bool(account["totp"]), "left": len(json.loads(account["spare"]))},
-            "devices": [{"id": r["id"], "name": r["name"], "look": bool(r["look"]), "seen": r["seen"] * 1000, "this": r["id"] == me["id"]}
-                        for r in db.execute("SELECT * FROM devices ORDER BY seen DESC, id DESC")],
+    """What someone sees of their own sign-in, and the owner of everyone's."""
+    first, account = is_owner(db, me), person(db, me["account"])
+    s = sso(db) if first else None
+    seen = dict(db.execute("SELECT account, max(seen) FROM devices GROUP BY account"))
+    return {"account": {"name": account["name"], "password": bool(account["password"]), "authenticator": bool(account["totp"]), "left": len(json.loads(account["spare"]))},
+            "family": family(db), "owner": first,
+            "people": [{"id": a["id"], "name": a["name"], "ready": bool(a["password"] or a["id"] in seen), "sso": a["sso"], "seen": seen.get(a["id"], 0) * 1000}
+                       for a in people(db) if a["id"] != me["account"]] if first else [],
+            "devices": [{"id": r["id"], "name": r["name"], "look": bool(r["look"]), "alone": bool(r["alone"]), "seen": r["seen"] * 1000, "this": r["id"] == me["id"]}
+                        for r in db.execute("SELECT * FROM devices WHERE account = ? ORDER BY seen DESC, id DESC", (me["account"],))],
             "sso": s and {k: s[k] for k in ("name", "address", "client", "board", "people", "groups")},  # the secret never leaves the server
             "password": not get(db, "password_off")}

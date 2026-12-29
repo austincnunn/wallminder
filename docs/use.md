@@ -9,14 +9,15 @@
 - **"One thing to do now"** shows one chore. You do not have to think about the full list.
 - **The lists** show all your chores: "Today", "This week" and "This month". "Coming up" shows the chores that you planned for a later day.
 
-All devices show the same chores. A change shows on the other devices in approximately 10 seconds.
+All your devices show the same chores. Other people on the board have [their own](people.md). A change shows on the other devices in approximately 10 seconds.
 
 ## Add a chore
 
 1. Type the chore in the box "Add it before you forget it".
 2. Select how often the chore occurs.
 3. Select a part of the day, or keep "Anytime".
-4. Click "Add".
+4. On a [family board](people.md#make-the-board-a-family-board), select "For everyone" if all people must see the chore.
+5. Click "Add".
 
 | How often | What occurs |
 | --- | --- |
@@ -66,7 +67,7 @@ You cannot get a deleted chore back, but you can [restore a backup](backup.md#re
 
 ## Vacation mode
 
-Vacation mode stops the chores on all devices. Appointments and leave times continue.
+Vacation mode stops your chores on all your devices. Appointments and leave times continue.
 
 1. Click "Vacation mode" at the bottom of the board.
 2. Select the date on which the chores come back. This is optional.

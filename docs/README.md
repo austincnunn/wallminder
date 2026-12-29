@@ -16,6 +16,7 @@ Wallminder is a board for your home. It shows your chores, your appointments and
 - [Know when to leave](leave.md)
 - [Get alerts](alerts.md)
 - [Settings](settings.md): each setting and its function
+- [People and families](people.md): an account for each person, and a TV for all
 
 ## Keep it safe
 

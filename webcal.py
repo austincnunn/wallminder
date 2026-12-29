@@ -13,8 +13,8 @@ import net
 LIMIT = 10_000_000  # bytes
 PATIENCE = 60  # seconds for one calendar
 
-feeds = []  # [{"id", "url", "name", "travel", "mine"}], from the saved settings
-got = {}    # id -> {"events", "skipped", "ok"}
+feeds = []  # [{"person", "id", "url", "name", "travel", "mine"}], from the saved settings
+got = {}    # (person, id) -> {"events", "skipped", "ok"}
 
 
 def check_public(url):
@@ -86,30 +86,31 @@ def download(url):
 def refresh():
     """Read every link again. One that fails keeps its last events."""
     for feed in list(feeds):
+        key = feed["person"], feed["id"]
         try:
             events, skipped = ics.read(net.within(PATIENCE, feed["url"], download, feed["url"]), *ics.window())
-            got[feed["id"]] = {"events": events, "skipped": skipped, "ok": True}
+            got[key] = {"events": events, "skipped": skipped, "ok": True}
         except Exception as e:  # the link may be private, so it stays out of the log
-            got[feed["id"]] = got.get(feed["id"], {"events": [], "skipped": 0}) | {"ok": False}
+            got[key] = got.get(key, {"events": [], "skipped": 0}) | {"ok": False}
             print("Web calendar failed:", type(e).__name__, file=sys.stderr, flush=True)
-    for gone in set(got) - {f["id"] for f in feeds}:
+    for gone in set(got) - {(f["person"], f["id"]) for f in feeds}:
         got.pop(gone, None)
 
 
-def listing():
+def listing(person):
     """What Settings shows. Links stay on the server, since some work like a password."""
-    return [{"id": f["id"], "name": f["name"], "travel": f.get("travel", True), "mine": f.get("mine", True), "ok": got.get(f["id"], {}).get("ok", True),
-             "skipped": got.get(f["id"], {}).get("skipped", 0)} for f in feeds]
+    return [{"id": f["id"], "name": f["name"], "travel": f.get("travel", True), "mine": f.get("mine", True), "ok": got.get((person, f["id"]), {}).get("ok", True),
+             "skipped": got.get((person, f["id"]), {}).get("skipped", 0)} for f in feeds if f["person"] == person]
 
 
-def new_feed(url):
+def new_feed(url, person):
     """Try a link and describe it, without its id."""
     url = re.sub(r"^webcals?://", "https://", url.strip(), flags=re.I)
     if len(url) > 2000 or re.search(r"\s", url):
         raise ValueError("That doesn't look like a link")
-    if any(f["url"] == url for f in feeds):
+    if any(f["url"] == url for f in feeds if f["person"] == person):
         raise ValueError("That calendar is already here")
-    if len(feeds) >= 20:
+    if sum(f["person"] == person for f in feeds) >= 20:
         raise ValueError("That's the most calendars the board can hold")
     try:
         found = net.within(PATIENCE, url, download, url)

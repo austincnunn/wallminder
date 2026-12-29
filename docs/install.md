@@ -81,7 +81,7 @@ On the same computer, open <http://localhost:8020> in a browser.
 
 A passphrase is best. A passphrase is some random words that have no relation to each other. Do not use a password that you use for other services.
 
-The board has one account. All the people who can change the board use the same name and password.
+This account is for you, the owner of the board. You can [invite other people](people.md) later.
 
 **Result:** The page shows "Step 2 of 6: Clock and time zone".
 

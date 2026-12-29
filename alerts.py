@@ -89,7 +89,7 @@ def targets(db):
 
 def key(db):
     if not auth.get(db, "push_key"):
-        db.execute("INSERT OR IGNORE INTO settings VALUES ('push_key', ?)", (push.new_key().hex(),))
+        db.execute("INSERT OR IGNORE INTO settings (account, name, value) VALUES (0, 'push_key', ?)", (push.new_key().hex(),))
     return bytes.fromhex(auth.get(db, "push_key"))
 
 

@@ -92,7 +92,7 @@ CalDAV is a standard that lets programs read a calendar.
 
 ## Hide all-day events
 
-In Settings, open Calendars and select "Hide all-day events on every device".
+In Settings, open Calendars and select "Hide all-day events on all your devices".
 
 ## Remove a calendar
 

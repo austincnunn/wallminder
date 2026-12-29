@@ -1,10 +1,12 @@
 # Back up and restore
 
-The board makes a backup each day at 3 in the morning. It keeps the last 7. A backup contains your chores and settings. It does not contain your account, your devices or your alerts.
+The board makes a backup each day at 3 in the morning. It keeps the last 7. A backup contains the chores and settings of all people on the board, and their names. It does not contain their passwords, their devices or their alerts.
+
+Only the owner of the board can make, download and restore backups.
 
 You can change this in Settings, below Backups: "Every day", "Every Sunday" or "Off".
 
-> **Caution:** A backup can contain calendar passwords and your Google Maps key. Keep it in a safe location.
+> **Caution:** A backup can contain the calendar passwords of all people and your Google Maps key. Keep it in a safe location.
 
 ## Download a backup
 
@@ -40,7 +42,7 @@ The usual backups are on the board's computer. If that computer breaks, you lose
 
 ## Restore a backup
 
-> **Caution:** This procedure replaces all the chores and settings on the board.
+> **Caution:** This procedure replaces the chores and settings of all people in the backup, and the settings of the board.
 
 1. Open Settings, then Backups.
 2. Click "Back up now". You can then go back if you make an error.
@@ -50,14 +52,17 @@ The usual backups are on the board's computer. If that computer breaks, you lose
 
 **Result:** The board shows "Restored. Calendars show up in a few seconds."
 
-Your account, your devices and your alerts do not change.
+Accounts, devices and alerts do not change. The chores of a person who is not in the backup also do not change.
+
+The board finds each person by their name. If a person in the backup is not on the board, the board adds them and shows their name. To let them sign in, [make a new code](people.md#help-a-person-who-cannot-sign-in).
 
 ## Move to a different computer
 
 1. On the old computer, [download a backup](#download-a-backup).
 2. On the new computer, [install Wallminder](install.md). Click "Next" or "Skip" for each question. The backup has your answers.
 3. On the new board, [restore the backup](#restore-a-backup).
-4. Add your phones and TVs to the new board. It has its own account.
-5. On the old computer, go to the `wallminder` folder in a terminal. Type `docker compose down`.
+4. Add your phones and TVs to the new board. It has its own accounts.
+5. If there are other people on the board, [make a new code](people.md#help-a-person-who-cannot-sign-in) for each of them.
+6. On the old computer, go to the `wallminder` folder in a terminal. Type `docker compose down`.
 
 **Result:** The old board stops, but its data stays on that computer.

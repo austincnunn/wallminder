@@ -50,7 +50,7 @@ The TV must have a browser that can fill the screen. A TV can show the board, bu
 ![The board on a wall TV, dark and without buttons](tv.png)
 
 1. On a device that is signed in, open Settings, then "Devices and sign-in".
-2. Click "Add a TV, only to look at".
+2. Click "Add a TV, only to look at". On a family board, [select what the TV shows](people.md#select-what-a-wall-tv-shows) first.
 3. On the TV, open the address of the board with `/#tv` at the end. For example, open `http://192.168.1.20:8020/#tv`.
 4. Enter the code.
 

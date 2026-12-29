@@ -12,6 +12,7 @@
 - **Alerts you** on phones and computers, or through ntfy, Pushover or Home Assistant.
 - **Works on every screen.** Phones, tablets, computers and a wall TV show the same board, in six themes and five fonts, light or dark.
 - **Looks good on the wall.** A TV can go dark from sundown to sunup, or show paintings and pictures from space until you need the board.
+- **Has room for everyone.** Each person gets their own chores and calendars. A family can share chores and a wall TV, if you turn that on.
 - **Has Pookie Mode.** Skip the same chore too often and a sad bear has something to say. It's off until you ask for it.
 - **Stays yours.** No tracking and no subscription, and [one page](docs/privacy.md) lists everything that leaves your computer. It backs itself up every day.
 
@@ -50,6 +51,7 @@ Never used a terminal or Docker? Follow [the install guide](docs/install.md) ins
 | [Add devices](docs/devices.md) | [When to leave](docs/leave.md) | [Back up and restore](docs/backup.md) | [Open to the internet](docs/internet.md) |
 | [Connect a calendar](docs/calendar.md) | [Alerts](docs/alerts.md) | [Update](docs/update.md) | [More options](docs/options.md) |
 | [Solve problems](docs/problems.md) | [Settings](docs/settings.md) | [Privacy](docs/privacy.md) | [Change the code](AGENTS.md) |
+| | [People and families](docs/people.md) | | |
 
 ## Was this made with AI?
 

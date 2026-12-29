@@ -109,6 +109,8 @@ dialog label{font-weight:600}dialog p{margin:0 0 10px;font-size:14px;color:var(-
 #themes i{width:26px;height:26px;border-radius:50%;border:1px solid var(--ink)}
 #foot{margin-top:32px}
 #settings header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 18px 12px}#settings h2{margin:0}#settings h3{font-size:22px;margin-bottom:14px}
+/* What is for the whole board shows up only for its owner. */
+.member :is([value=clock],[value=home],[value=people],[value=tv],[value=backups],#ssobox){display:none!important}
 #settings section:not(.on),.wizard :is(#tabs,#sclose,#sacts,.extra,h3),#settings:not(.wizard) #wacts{display:none}
 .panes{display:flex;flex:1;min-height:0}.panes form{flex:1;align-content:start}#tabs{flex:none;width:226px;overflow-y:auto;padding:4px 6px 4px 14px;display:flex;flex-direction:column;gap:2px}
 #tabs button{min-height:44px;padding:8px 14px;border:0;border-radius:14px;background:none;font-weight:600;text-align:left;cursor:pointer}#tabs [aria-current]{background:var(--ink);color:var(--card)}
@@ -124,12 +126,12 @@ dialog label{font-weight:600}dialog p{margin:0 0 10px;font-size:14px;color:var(-
 #door{max-width:460px;margin:auto;padding:max(24px,8vh) 16px 40px;display:grid;gap:16px}
 #door h1{font-size:44px;overflow-wrap:anywhere}#door p{margin:0}#door form,#door .card{background:var(--card);border-radius:20px;padding:20px}
 #door form>*{flex:1 1 100%}#door label{font-weight:600}#door form p{font-size:14px;color:var(--dim)}
-#dmsg{font-weight:600}#dmsg:empty,#amsg:empty,#code:empty{display:none}
+#dmsg{font-weight:600}#dmsg:empty,#amsg:empty,#pmsg:empty,#code:empty,#pcode:empty{display:none}
 a.btn{display:grid;place-items:center;text-decoration:none;color:inherit}
-#devices{margin-bottom:14px}#devices li{gap:0 12px;padding:4px 0}#devices span{flex:1;overflow-wrap:anywhere}#devices small{display:block}
-:is(#code,#phone) p{font-size:16px;color:var(--ink);overflow-wrap:anywhere}:is(#code,#phone) .code{display:block;font:800 40px var(--big),sans-serif}
-:is(#code,#phone,#wpassbox) input,#dpass{width:100%;margin:8px 0}:is(#code,#phone) svg{display:block;width:min(240px,100%);margin:0 0 12px;border-radius:12px;background:#fff}
-#amsg,#proxysays{color:var(--ink);font-weight:600;font-size:16px}.fold{border-top:1px solid var(--track);margin-top:14px;padding-top:14px}
+#devices,#people{margin-bottom:14px}:is(#devices,#people) li{gap:0 12px;padding:4px 0}:is(#devices,#people) span{flex:1;overflow-wrap:anywhere}:is(#devices,#people) small{display:block}#people li{flex-wrap:wrap}#people span{flex-basis:180px}
+:is(#code,#pcode,#phone) p{font-size:16px;color:var(--ink);overflow-wrap:anywhere}:is(#code,#pcode,#phone) .code{display:block;font:800 40px var(--big),sans-serif}
+:is(#code,#pcode,#phone,#wpassbox) input,#dpass,#tvwho,[data-tab=people]>input{width:100%;margin:8px 0}:is(#code,#pcode,#phone) svg{display:block;width:min(240px,100%);margin:0 0 12px;border-radius:12px;background:#fff}
+#amsg,#pmsg,#proxysays{color:var(--ink);font-weight:600;font-size:16px}.fold{border-top:1px solid var(--track);margin-top:14px;padding-top:14px}
 .fold summary{font-weight:600;min-height:44px;cursor:pointer}.fold summary b{float:right}.fold input:not([type=checkbox]){width:100%;margin:6px 0 10px}
 #tscan svg{display:block;width:min(240px,100%);margin:0 0 12px;border-radius:12px;background:#fff}#tscan b{overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}#spare:empty{display:none}#spare{columns:2;margin-bottom:12px;font-weight:600;user-select:all;-webkit-user-select:all}#spare li{display:block}
 #open{font-weight:600}#six{display:grid;gap:inherit}#six[hidden]{display:none}
@@ -188,6 +190,7 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
     <select id="at" aria-label="Part of the day"></select>
     <fieldset class="days" id="days" hidden><legend>On these days</legend></fieldset>
     <label class="gone" hidden><input type="checkbox" id="gone"> Auto-dismiss if missed</label>
+    <label class="gone" hidden><input type="checkbox" id="all"> For everyone</label>
     <button class="btn main">Add</button>
   </form>
   <p id="msg" role="status"></p>
@@ -202,6 +205,9 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
     <label for="suser">Choose a name to sign in with</label><input id="suser" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="60" required>
     <label for="spass">Choose a password</label><input id="spass" type="password" autocomplete="new-password" minlength="8" maxlength="1000" required>
     <p>At least 8 characters. Best is a passphrase: a few random words that don't belong together. It's easy to remember and hard to guess.</p><button class="btn main">Set up</button></form>
+  <form id="chooseform"><p>Welcome. Only you see your chores and calendars here, unless the owner of this board made it a family's.</p>
+    <input id="cuser" autocomplete="username" hidden><label for="cpass">Choose a password</label><input id="cpass" type="password" autocomplete="new-password" minlength="8" maxlength="1000" required>
+    <p>At least 8 characters. Best is a passphrase: a few random words that don't belong together. You sign in with it and the name <b id="cname"></b>.</p><button class="btn main">Save</button></form>
   <form id="scanform"><p>This signs you in to the board from the code you scanned. The code works once.</p><button class="btn main">Use it in this browser</button></form>
   <form id="passform"><label for="user">Name</label><input id="user" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="60" required>
     <label for="pass">Password</label><input id="pass" type="password" autocomplete="current-password" maxlength="1000" required>
@@ -223,13 +229,14 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
   <select id="eat" aria-label="Part of the day"></select>
   <fieldset class="days" id="edays" hidden><legend>On these days</legend></fieldset>
   <label class="gone" hidden><input type="checkbox" id="egone"> Auto-dismiss if missed</label>
+  <label class="gone" hidden><input type="checkbox" id="eall"> For everyone</label>
   <div class="acts"><button class="btn main">Save</button><button class="btn" type="button" id="cancel">Cancel</button><button class="btn" type="button" id="del">Delete</button></div>
 </form></dialog>
 <dialog id="pookie" role="alertdialog" aria-labelledby="pktext" aria-describedby="pkwhat"><svg viewBox="0 0 120 112" aria-hidden="true"><g fill="#f3c9a5"><circle cx="24" cy="24" r="18"/><circle cx="96" cy="24" r="18"/><ellipse cx="60" cy="60" rx="50" ry="46"/></g><g fill="#e59a8c"><circle cx="24" cy="24" r="9"/><circle cx="96" cy="24" r="9"/><circle cx="26" cy="72" r="8"/><circle cx="94" cy="72" r="8"/></g><g fill="#2a1030"><circle cx="41" cy="56" r="10"/><circle cx="79" cy="56" r="10"/><ellipse cx="60" cy="70" rx="6" ry="4"/></g><g fill="#fff"><circle cx="38" cy="52" r="4"/><circle cx="76" cy="52" r="4"/><circle cx="45" cy="60" r="2"/><circle cx="83" cy="60" r="2"/></g><g fill="none" stroke="#2a1030" stroke-width="3" stroke-linecap="round"><path d="M30 41l12-5M90 41l-12-5"/><path id="lip" d="M50 88q10-10 20 0"/></g><path id="tear" d="M86 66q7 9 0 13q-7-4 0-13" fill="#8fd3ff"/></svg>
   <h2 id="pktext"></h2><p id="pkwhat"></p>
   <div class="acts"><button class="btn main" type="button" id="pkdo">Fine, I'll do it</button><button class="btn" type="button" id="pkskip">Sorry, Pookie. Skip it</button></div></dialog>
 <dialog id="settings" aria-labelledby="sh"><header><h2 id="sh">Settings</h2><button class="btn" type="button" id="sback">All settings</button><button class="btn" type="button" id="sclose">Close</button></header>
-<div class="panes"><nav id="tabs" aria-label="Settings"><button value="theme">Theme and font</button><button value="clock">Clock and time zone</button><button value="home">Home and maps</button><button value="calendars">Calendars</button><button value="alerts">Alerts</button><button value="pookie">Pookie Mode</button><button value="tv">Wall TV</button><button value="devices" id="signin">Devices and sign-in</button><button value="backups">Backups</button><button value="about">About</button></nav>
+<div class="panes"><nav id="tabs" aria-label="Settings"><button value="theme">Theme and font</button><button value="clock">Clock and time zone</button><button value="home">Home and maps</button><button value="calendars">Calendars</button><button value="alerts">Alerts</button><button value="pookie">Pookie Mode</button><button value="tv">Wall TV</button><button value="devices" id="signin">Devices and sign-in</button><button value="people">People</button><button value="backups">Backups</button><button value="about">About</button></nav>
 <form id="settingsform" novalidate>
   <section data-step="1"><label for="newpass">Choose another password</label><input id="newpass" type="password" autocomplete="new-password" maxlength="1000">
   <p>Your password is saved. Leave this empty to keep it, or type a new one of at least 8 characters.</p></section>
@@ -272,7 +279,7 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
       <p>Travel times send an event's street address to a map service. Turn this off to keep a calendar's addresses private. A time you set by hand still works. The board leaves out what looks like a meeting link, phone number or PIN, but it can't catch every one.</p>
       <button class="btn" type="button" id="addlink">Add calendar</button></details>
     <p id="lmsg" role="status"></p>
-  <div class="extra"><label class="gone"><input type="checkbox" id="noallday"> Hide all-day events on every device</label>
+  <div class="extra"><label class="gone"><input type="checkbox" id="noallday"> Hide all-day events on all your devices</label>
     <div id="checker"><p id="checked" role="status"></p><button class="btn" type="button" id="checknow">Check calendar now</button></div></div></section>
   <section data-tab="theme" data-step="5"><h3>Theme and font</h3><fieldset id="themes" hidden><legend>Theme on this device</legend></fieldset>
     <fieldset id="look"><legend>Light or dark on this device</legend><label><input type="radio" name="look" value="" checked>Same as the device</label><label><input type="radio" name="look" value="light">Light</label><label><input type="radio" name="look" value="dark">Dark</label></fieldset>
@@ -333,6 +340,7 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
   <section data-tab="devices"><h3>Devices and sign-in</h3>
   <ul id="devices"></ul>
   <label for="dpass">Your password, to add a phone or computer, or remove a device</label><input id="dpass" type="password" autocomplete="current-password" maxlength="1000">
+  <div id="tvwhobox"><label for="tvwho">What a new TV shows</label><select id="tvwho"><option value="">Everyone's chores and events</option><option value="alone">Only mine</option></select></div>
   <div class="acts"><button class="btn" type="button" id="addphone">Add a phone or computer</button><button class="btn" type="button" id="addtv">Add a TV, only to look at</button></div>
   <div id="code"></div>
   <p id="proxysays" hidden></p>
@@ -340,7 +348,7 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
     <label for="mname">Name to sign in with</label><input id="mname" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="60">
     <label for="mnew">New password</label><input id="mnew" type="password" autocomplete="new-password" maxlength="1000">
     <p>At least 8 characters. Best is a passphrase: a few random words that don't belong together. Leave this empty to keep your password.</p>
-    <label for="mpass">Current password</label><input id="mpass" type="password" autocomplete="current-password" maxlength="1000">
+    <div id="mpassbox"><label for="mpass">Current password</label><input id="mpass" type="password" autocomplete="current-password" maxlength="1000"></div>
     <label class="gone"><input type="checkbox" id="mothers" checked> Sign out all other devices, TVs too</label>
     <div class="acts"><button class="btn main" type="button" id="msave">Save</button></div>
   </details>
@@ -354,7 +362,7 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
       <div class="acts"><button class="btn main" type="button" id="tsave"></button></div></div>
   </details>
   <details class="fold" id="ssobox"><summary>Sign in with Authelia or a similar service</summary>
-    <p>Optional. It leads to the same account as your password. It has to support OpenID Connect. Register this board there first, with this redirect address: <b id="redirect"></b></p>
+    <p>Optional. It leads to your account, the same one as your password. It has to support OpenID Connect. Register this board there first, with this redirect address: <b id="redirect"></b></p>
     <label for="sname">Name on the button</label><input id="sname" maxlength="60" placeholder="Authelia">
     <label for="saddress">Address of the service</label><input id="saddress" maxlength="300" placeholder="https://auth.example.com" autocapitalize="off">
     <label for="sboard">Address of this board</label><input id="sboard" maxlength="300" autocapitalize="off">
@@ -363,7 +371,7 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
     <label for="speople">People who may sign in</label><input id="speople" maxlength="2000" autocapitalize="off" placeholder="sam, jo@example.com">
     <p>User names or email addresses, with commas between. Use names only if people can't change their own name there. An email has to be verified there.</p>
     <label for="sgroups">Groups that may sign in</label><input id="sgroups" maxlength="2000" autocapitalize="off">
-    <p>Everyone on these lists comes into the one account of this board, and the board doesn't ask them for a code from an authenticator app. Turn that on at the service. Taking someone off doesn't sign out a phone they added with a code. Remove it from the list above.</p>
+    <p>Everyone on these lists comes into your account. For someone with an account of their own, leave them out here, and set their name at the service under People. The board asks nobody who comes this way for a code from an authenticator app. Turn that on at the service. Taking someone off doesn't sign out a phone they added with a code. Remove it from the list above.</p>
     <label for="ssopass">This board's password, for any change here</label><input id="ssopass" type="password" autocomplete="current-password" maxlength="1000">
     <div class="acts"><button class="btn main" type="button" id="ssosave">Save</button><button class="btn" type="button" id="ssodel">Remove</button></div>
     <label class="gone"><input type="checkbox" id="passon"> Allow the password too</label>
@@ -371,6 +379,16 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
   </details>
   <p id="amsg" role="status"></p>
   <button class="btn" type="button" id="signout">Sign out here</button></section>
+  <section data-tab="people"><h3>People</h3>
+  <p>Everyone here has their own chores, calendars, alerts and devices, and nobody else sees them on the board, unless it is for a family. You run the board, so you alone can open its backups, and those hold what everyone has.</p>
+  <ul id="people"></ul>
+  <label for="ppass">Your password, to invite, change or remove someone</label><input id="ppass" type="password" autocomplete="current-password" maxlength="1000">
+  <label for="pname">Name of someone new</label><input id="pname" maxlength="60" autocomplete="off">
+  <div class="acts"><button class="btn main" type="button" id="padd">Invite</button></div>
+  <div id="pcode"></div>
+  <p id="pmsg" role="status"></p>
+  <div class="fold"><label class="gone"><input type="checkbox" id="family"> This board is for a family</label>
+  <p>Then a chore can be for everyone, and a TV can show what everyone has to do, with their names. That includes their events. Without this, nothing is shared, and a TV shows only what belongs to whoever added it.</p></div></section>
   <section data-tab="backups"><h3>Backups</h3><p id="bsays" role="status"></p>
     <label for="bevery">Back up by itself</label><select id="bevery"><option value="day">Every day</option><option value="week">Every Sunday</option><option value="off">Off</option></select>
     <div id="bplan"><label for="bat">At</label><input type="time" id="bat"><label for="bkeep">Copies to keep</label><input type="number" id="bkeep" min="1" max="365"></div>
@@ -423,7 +441,7 @@ for(const id of ['days','edays']){
 }
 const picked=id=>[...$(id).querySelectorAll(':checked')].map(b=>+b.value);
 const setDays=(id,list)=>$(id).querySelectorAll('input').forEach(b=>b.checked=list.includes(+b.value));
-const repeat=(menu,box,list,due)=>{const often=$(menu).value, own=often==='days';return {freq:own?'week':often==='date'?'once':often,due:often==='date'?$(due).value:null,weekdays:own?picked(list):null,dismiss:own&&$(box).checked,at:$(menu==='rep'?'at':'eat').value||null}};
+const repeat=(menu,box,list,due)=>{const often=$(menu).value, own=often==='days';return {freq:own?'week':often==='date'?'once':often,due:often==='date'?$(due).value:null,weekdays:own?picked(list):null,dismiss:own&&$(box).checked,at:$(menu==='rep'?'at':'eat').value||null,...(cal.family&&{shared:$(menu==='rep'?'all':'eall').checked})}};
 // Only a weekday chore can be missed for good, so only it has the auto-dismiss box.
 const isoDay=d=>d.toLocaleDateString('en-CA'); // YYYY-MM-DD
 const showBox=(menu,box,list,due)=>{
@@ -514,6 +532,7 @@ function render(){
   const c=items&&current();
   const rest=items?.some(i=>!i.done), soon=items?.filter(i=>i.wait).sort((a,b)=>a.at<b.at?-1:1)[0];
   const off=cal.vacation?.on;
+  for(const id of ['all','eall'])$(id).parentElement.hidden=!cal.family;
   $('away').hidden=!off;$('vac').hidden=!!off;
   $('one').textContent=off?'On vacation':!items?(stale?'Not connected':'Loading'):c?c.name:soon?'Nothing right now':items.length?'All done':'Nothing here yet';
   $('why').textContent=off?'Chores are paused'+(cal.vacation.until?` until ${new Date(cal.vacation.until+'T00:00').toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})}.`:'.'):!items?(stale?'Check your connection to the board. This keeps trying by itself.':''):c?c.note:soon?`${parts.find(p=>p[0]===soon.at)[2]}: ${soon.name.replace(/[^.!?…]$/,'$&.')}`:items.length?rest?'Nothing else needs doing today.':'Nothing left on any list.':tv?'Add your first thing from your phone.':'Add your first thing below.';
@@ -524,7 +543,7 @@ function render(){
     const own=items.filter(i=>i.group===g).sort((a,b)=>a.done-b.done||a.later-b.later), left=g==='ahead'?0:own.filter(i=>!i.done&&!i.later).length;
     if(g==='ahead'&&(tv||!own.length))return '';
     return `<section><h2>${title}<small>${off&&left?'Paused':left?left+' left':own.length&&g!=='ahead'?own.every(i=>i.done)?'All done':'Done for today':''}</small></h2>${own.length?'':'<p>Nothing yet.</p>'}<ul>`+(tv?own.filter(i=>!i.done&&!i.later).slice(0,4):own).map(i=>
-      `<li class="${i.done?'done':i.later?'moved':''}"><label>${tv?'<i aria-hidden="true">–</i>':`<input type="checkbox" id="i${i.id}" ${i.done?'checked':''}>`}<span><b>${esc(i.name)}</b><small>${esc(tv?parts.find(p=>p[0]===i.at)?.[1]??'':i.note)}</small></span></label>${i.now||i.later?`<button id="l${i.id}" aria-label="${i.later?'Move '+esc(i.name)+' back to today':'Move '+esc(i.name)+' to tomorrow'}">${i.later?'Undo':'Later'}</button>`:''}<button id="e${i.id}" aria-label="Edit ${esc(i.name)}">Edit</button></li>`).join('')+'</ul></section>'}).join('');
+      `<li class="${i.done?'done':i.later?'moved':''}"><label>${tv?'<i aria-hidden="true">–</i>':`<input type="checkbox" id="i${i.id}" ${i.done?'checked':''}>`}<span><b>${esc(i.name)}</b><small>${esc(tv?parts.find(p=>p[0]===i.at)?.[1]??'':i.note+(i.shared?' For everyone.':''))}</small></span></label>${i.now||i.later?`<button id="l${i.id}" aria-label="${i.later?'Move '+esc(i.name)+' back to today':'Move '+esc(i.name)+' to tomorrow'}">${i.later?'Undo':'Later'}</button>`:''}<button id="e${i.id}" aria-label="Edit ${esc(i.name)}">Edit</button></li>`).join('')+'</ul></section>'}).join('');
   if(focus&&document.activeElement===document.body)$(focus)?.focus();
 }
 
@@ -629,12 +648,12 @@ $('lists').onclick=e=>{
   if(e.target.id[0]==='l')return postpone(item,e.target);
   editing=item;
   $('ename').value=editing.name;$('efreq').value=editing.weekdays?'days':editing.freq==='once'&&editing.due?'date':editing.freq;$('edue').value=editing.freq==='once'&&editing.due||'';setDays('edays',editing.weekdays??[]);
-  $('egone').checked=editing.dismiss;showBox('efreq','egone','edays','edue');$('eat').value=editing.at??'';$('edit').showModal();
+  $('egone').checked=editing.dismiss;$('eall').checked=editing.shared;showBox('efreq','egone','edays','edue');$('eat').value=editing.at??'';$('edit').showModal();
 };
 $('add').onsubmit=async e=>{
   e.preventDefault();
   const name=$('new').value;
-  if(name.trim()&&await call('POST','',{name,...repeat('rep','gone','days','due')})&&$('new').value===name){$('new').value=$('at').value='';$('gone').checked=false}
+  if(name.trim()&&await call('POST','',{name,...repeat('rep','gone','days','due')})&&$('new').value===name){$('new').value=$('at').value='';$('gone').checked=$('all').checked=false}
 };
 $('editform').onsubmit=async e=>{
   e.preventDefault();
@@ -677,7 +696,7 @@ const when=()=>({clock:$('clk').value,...($('zone').value&&{zone:$('zone').value
 
 // The first visit goes through the most important settings one at a time.
 let step=0, secret=''; // secret: for an authenticator app that is being added
-const forget=()=>{$('gkey').value=$('link').value=$('apass').value=$('ssecret').value=$('newpass').value=$('dpass').value=$('wpass').value=$('bpass').value=$('mnew').value=$('mpass').value=$('ssopass').value=$('tpass').value=$('tcode').value=$('ouser').value=$('otoken').value=$('lmsg').textContent=$('amsg').textContent=$('code').innerHTML=$('tscan').innerHTML=$('spare').innerHTML='';secret=''}; // secrets don't stay on the screen
+const forget=()=>{$('gkey').value=$('link').value=$('apass').value=$('ssecret').value=$('newpass').value=$('dpass').value=$('ppass').value=$('pmsg').textContent=$('pcode').innerHTML=$('wpass').value=$('bpass').value=$('mnew').value=$('mpass').value=$('ssopass').value=$('tpass').value=$('tcode').value=$('ouser').value=$('otoken').value=$('lmsg').textContent=$('amsg').textContent=$('code').innerHTML=$('tscan').innerHTML=$('spare').innerHTML='';secret=''}; // secrets don't stay on the screen
 // Shows one section of Settings. On a phone it takes the place of the list, unless `list` keeps that.
 let tab='theme';
 function section(name,list){
@@ -686,7 +705,7 @@ function section(name,list){
   document.querySelectorAll('#settings section').forEach(d=>d.classList.toggle('on',d.dataset.tab===name));
   $('tabs').querySelectorAll('button').forEach(b=>b.value===name?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'));
   $('sacts').hidden=!values[name];$('smsg').textContent='';$('settingsform').scrollTop=0;
-  if(name==='devices')ask('/api/access').then(showAccess);
+  if(name==='devices'||name==='people')ask('/api/access').then(showAccess);
   if(name==='alerts')alerts();
   if(name==='pookie')showPookie();
   if(name==='tv')showTv();
@@ -732,7 +751,7 @@ $('wback').onclick=()=>{
 $('wskip').onclick=()=>wizard(step+1);
 $('settings').onclose=()=>{if(!$('settings').open){wizard(0);forget();poll()}}; // it may be open again by now
 
-let servers=[], leftOut=[];
+let servers=[], leftOut=[], newPeople=[];
 // One at a time, in the order they were asked. Otherwise a save and what is pressed right after it could overtake each other.
 const inLine=f=>{let last=Promise.resolve();return (...a)=>{const at=edits, go=()=>f(at,...a);return last=last.then(go,go)}};
 // How often someone changed something. An answer to a question from before the last change doesn't fill in the fields any more.
@@ -751,7 +770,7 @@ const backups=inLine(async(asked,url='/api/backup/about',body,said='')=>{
     $('bwhere').textContent=`Copies go to ${s.folder}. `+(s.apart?'That is another disk than the board\'s own.':'They are on the same computer as the board, so if it dies, they are lost too. Connect a USB drive or storage box, or download a backup now and then.');
     $('copies').innerHTML=s.files.map(f=>`<li><span>${esc(f)}</span><button type="button" value="${esc(f)}" aria-label="Restore ${esc(f)}">Restore</button><button type="button" value="${esc(f)}" class="get" aria-label="Download ${esc(f)}">Download</button></li>`).join('');
   }
-  servers=s.servers??[];leftOut=s.left_out??[];$('bmsg').textContent=s.files?said:s.error;
+  servers=s.servers??[];leftOut=s.left_out??[];newPeople=s.new_people??[];$('bmsg').textContent=s.files?said:s.error;
   if(body)$('bmsg').scrollIntoView({block:'nearest'});
   return !!s.files;
 });
@@ -769,7 +788,7 @@ const saveBackups=()=>{
 saves($('bevery'),saveBackups);saves($('bplan'),saveBackups);
 $('bnow').onclick=async()=>{if(await backups('/api/backup/now',{},'Backed up'))poll();else{const m=$('bmsg').textContent;await backups();$('bmsg').textContent=m}};
 const restore=async(name,body)=>{
-  if(confirm(`Restore ${name}? It replaces every chore and setting on this board.`)&&await backups('/api/restore',body,'Restored. Calendars show up in a few seconds.')){if(servers.length)$('bmsg').textContent+=` This backup uses these servers, so check that you know them: ${servers.join(', ')}.`;if(leftOut.length)$('bmsg').textContent+=` These settings didn't look right and were left out: ${leftOut.join(', ')}.`;settings();call('GET');setTimeout(poll,4000)}
+  if(confirm(`Restore ${name}? It replaces the chores and settings of everyone who is in it, and the settings of the board.`)&&await backups('/api/restore',body,'Restored. Calendars show up in a few seconds.')){if(servers.length)$('bmsg').textContent+=` This backup uses these servers, so check that you know them: ${servers.join(', ')}.`;if(leftOut.length)$('bmsg').textContent+=` These settings didn't look right and were left out: ${leftOut.join(', ')}.`;if(newPeople.length)$('bmsg').textContent+=` New on this board: ${newPeople.join(', ')}. To let them in, open People and make them a code.`;settings();call('GET');setTimeout(poll,4000)}
 };
 const download=async copy=>{
   $('bmsg').textContent='Working on it';
@@ -881,7 +900,7 @@ $('font').onchange=e=>{
   try{localStorage.font=e.target.value}catch{} // private windows may refuse
 };
 $('noallday').onchange=e=>calendar('/api/all-day',{hide:e.target.checked});
-$('opensettings').onclick=()=>{wizard(0);section(tab,true);$('settings').showModal();showChecked();settings();backups()};
+$('opensettings').onclick=()=>{wizard(0);section(tab,true);$('settings').showModal();showChecked();settings();if(!document.body.classList.contains('member'))backups()};
 $('checknow').onclick=async()=>{
   const before=cal.checked;
   $('checknow').disabled=true;$('checked').textContent='Checking';
@@ -916,11 +935,13 @@ async function door(){
   if(s.error)return; // the board keeps trying by itself
   $('open').hidden=!s.readable;
   if(s.role==='look'&&!tv)return location.hash='tv'; // it can't change anything, so it gets the view without buttons
-  const out=!s.role;
+  document.body.classList.toggle('member',!s.owner);
+  const choose=s.choose&&!tv, out=!s.role||choose;
   document.querySelector('main').hidden=out;$('door').hidden=!out;
   if(!out)return;
-  if(items)return location.reload(); // so nothing of the board stays in the page
+  if(items&&!choose)return location.reload(); // so nothing of the board stays in the page
   $('dh').textContent=document.title;
+  $('chooseform').hidden=!choose;if(choose){for(const id of ['setupform','scanform','passform','codeform','sso'])$(id).hidden=true;return $('cname').textContent=$('cuser').value=(await ask('/api/access')).account?.name??''}
   $('scanform').hidden=!scanned||s.setup;
   $('setupform').hidden=!s.setup||!!tv;$('passform').hidden=s.setup||!s.password||!!tv||!!scanned;$('codeform').hidden=s.setup&&!tv||!!scanned;
   $('sso').hidden=!s.sso||!!tv||!!scanned;if(s.sso){$('sso').href=s.sso.start;$('sso').textContent='Sign in with '+s.sso.name}
@@ -937,12 +958,14 @@ const enter=(form,url,body)=>$(form).onsubmit=async e=>{
     return $('dmsg').textContent=s.error;
   }
   e.target.reset();$('six').hidden=true;$('scode6').required=false;await door();poll();
+  if(form==='chooseform'){$('opensettings').click();section('calendars')}
   if(form==='setupform'){
     $('settings').showModal();wizard(2);
     if(await settings()&&$('zone').value!==here)$('zone').value=here;
   }
 };
 enter('setupform','/api/setup',()=>({code:$('scode').value,name:$('suser').value,password:$('spass').value}));
+enter('chooseform','/api/setup',()=>({password:$('cpass').value}));
 enter('passform','/api/login',()=>({name:$('user').value,password:$('pass').value,...(!$('six').hidden&&{code:$('scode6').value})}));
 enter('scanform','/api/join',()=>({code:scanned}));
 enter('codeform','/api/join',()=>({code:$('dcode').value}));
@@ -953,8 +976,10 @@ function showAccess(s,said=''){
   $('amsg').textContent=s.error??said;
   if(s.error||said)$('amsg').scrollIntoView({block:'nearest'});
   if(s.error)return false;
-  $('devices').innerHTML=s.devices.map(d=>`<li><span>${esc(d.name)}<small>${d.this?'This device':`Last seen ${days(d.seen,Date.now())?new Date(d.seen).toLocaleDateString([],{month:'short',day:'numeric'}):'today at '+at(d.seen)}`}${d.look?', only looks':''}</small></span>${d.this?'':`<button type="button" id="d${d.id}" aria-label="Remove ${esc(d.name)}">Remove</button>`}</li>`).join('');
+  $('devices').innerHTML=s.devices.map(d=>`<li><span>${esc(d.name)}<small>${d.this?'This device':`Last seen ${days(d.seen,Date.now())?new Date(d.seen).toLocaleDateString([],{month:'short',day:'numeric'}):'today at '+at(d.seen)}`}${d.look?', only looks'+(s.family?d.alone?', at yours':', at everyone\'s':''):''}</small></span>${d.this?'':`<button type="button" id="d${d.id}" aria-label="Remove ${esc(d.name)}">Remove</button>`}</li>`).join('');
+  $('tvwhobox').hidden=!s.family;showPeople(s);
   const {name,authenticator:on,left}=s.account;
+  $('mpassbox').hidden=!s.account.password;
   $('mname').value=name;$('dpass').value=$('mnew').value=$('mpass').value=$('ssopass').value=$('tpass').value=$('tcode').value=$('tscan').innerHTML=secret='';
   $('proxysays').hidden=!s.proxy;$('proxysays').textContent=s.proxy?`You came in through a proxy that the board doesn't know, so it can't tell visitors apart, and a stranger's wrong passwords can keep you out too. If the proxy is yours, add PROXY: ${s.proxy} to compose.yaml and run docker compose up -d.`:'';
   $('tstate').textContent=on?'On':'Off';$('tstart').hidden=on;$('tform').hidden=!on;$('tcodebox').hidden=on;$('tsave').textContent=on?'Turn off':'Turn on';
@@ -973,13 +998,17 @@ const drawn=text=>{
   const rows=qr(text), side=rows&&rows.length+8;
   return rows?`<svg viewBox="0 0 ${side} ${side}" role="img" aria-label="QR code" shape-rendering="crispEdges"><path d="${rows.flatMap((row,y)=>row.map((dark,x)=>dark?`M${x+4} ${y+4}h1v1h-1z`:'')).join('')}"/></svg>`:'';
 };
-// Makes a code for another device and shows it in the box, for a phone also as a QR code. Returns what went wrong.
+// Makes a code for another device and shows it in the box. Returns what went wrong.
 async function invite(box,look,password){
-  const s=await ask('/api/code',{look,...(password&&{password})});
+  const s=await ask('/api/code',{look,...(password&&{password}),...(look&&{alone:$('tvwho').value==='alone'})});
   box.innerHTML='';
   if(s.error)return s.error;
   $('dpass').value=$('wpass').value='';
-  if(box.id==='phone'&&step!==6)return ''; // gone on meanwhile
+  if(box.id!=='phone'||step===6)showCode(box,look,s); // or gone on meanwhile
+  return '';
+}
+// For a phone also as a QR code.
+function showCode(box,look,s){
   const only=/^(localhost|127\.|\[::1)/.test(location.hostname); // an address that no other device can open
   const path='/'+(look?'#tv':''), number=box.id+'number', code=`<b class="code">${esc(s.code)}</b> It works once, for ${s.minutes} minutes.`;
   const show=origin=>{
@@ -992,14 +1021,47 @@ async function invite(box,look,password){
     const [,host,port]=e.target.value.trim().match(/^(?:http:\/\/)?((?!127\.)\d{1,3}(?:\.\d{1,3}){3})(?::(\d+))?\/?$/)??[];
     show(host?`http://${host}:${port??(location.port||80)}`:'');
   };
-  return '';
 }
 const inviteHere=look=>async()=>$('amsg').textContent=await invite($('code'),look,look?undefined:$('dpass').value);
 $('addphone').onclick=inviteHere(false);$('addtv').onclick=inviteHere(true);
 $('devices').onclick=async e=>{
   if(e.target.tagName==='BUTTON'&&confirm(`${e.target.getAttribute('aria-label')}? It is signed out right away. Anyone who knows the password can still sign in again, so if it was stolen, change the password too.`))showAccess(await ask('/api/devices/'+e.target.id.slice(1),{password:$('dpass').value},'DELETE'));
 };
-$('msave').onclick=async()=>showAccess(await ask('/api/account',{name:$('mname').value,new:$('mnew').value,password:$('mpass').value,others:$('mothers').checked}),'Saved');
+let people=[], elsewhere=''; // elsewhere: the name of the service they can sign in with
+function showPeople(s){
+  people=s.people;elsewhere=s.sso?.name;$('family').checked=s.family;$('ppass').value='';
+  $('people').innerHTML=people.map(p=>`<li><span>${esc(p.name)}<small>${p.seen?`Last seen ${days(p.seen,Date.now())?new Date(p.seen).toLocaleDateString([],{month:'short',day:'numeric'}):'today at '+at(p.seen)}`:p.ready?'Signed out everywhere':"Hasn't signed in yet"}${p.sso?`, ${esc(p.sso)} at ${esc(elsewhere)}`:''}</small></span>${elsewhere?`<button type="button" id="s${p.id}" aria-label="Set the name of ${esc(p.name)} at ${esc(elsewhere)}">${esc(elsewhere)} name</button>`:''}<button type="button" id="n${p.id}" aria-label="Make a new code for ${esc(p.name)}">New code</button><button type="button" id="r${p.id}" aria-label="Remove ${esc(p.name)}">Remove</button></li>`).join('');
+}
+async function change(url,body,said,name){
+  const s=await ask(url,body);
+  $('pcode').innerHTML='';
+  if(!s.error){
+    showPeople(s);
+    if(s.code){showCode($('pcode'),false,s);$('pcode').insertAdjacentHTML('afterbegin',`<p>This is for ${esc(name)}. Whoever uses it gets into the account of ${esc(name)}.</p>`)}
+  }
+  $('pmsg').textContent=s.error??said;$('pmsg').scrollIntoView({block:'nearest'});
+  return !s.error;
+}
+const person=(body,said,name)=>change('/api/people',{...body,password:$('ppass').value},said,name);
+$('padd').onclick=async()=>{const name=$('pname').value.trim();if(await person({name},'',name))$('pname').value=''};
+$('people').onclick=async e=>{
+  const p=people.find(p=>p.id===+e.target.id.slice(1)), does=e.target.id[0];
+  if(e.target.tagName!=='BUTTON'||!p)return;
+  if(does==='n'&&confirm(`Make a new code for ${p.name}? It signs them out on every device, and they choose a new password. What they have on the board stays.`))person({id:p.id},'',p.name);
+  if(does==='r'&&confirm(`Remove ${p.name}? This deletes their chores, calendars and settings, and can't be undone.`)&&await person({id:p.id,remove:true},`${p.name} is off this board.`))poll();
+  if(does==='s'){
+    const name=prompt(`User name or email address of ${p.name} at ${elsewhere}. Leave it empty if they shouldn't sign in with it. Everyone who signed in with ${elsewhere} has to do that again.`,p.sso);
+    if(name!==null)person({id:p.id,sso:name},'Saved');
+  }
+};
+$('family').onchange=async e=>{if(await change('/api/family',{on:e.target.checked},'Saved'))poll();else e.target.checked=!e.target.checked};
+$('msave').onclick=async()=>{
+  if($('mpassbox').hidden){ // someone who only came in through the other service chooses their first password
+    const s=await ask('/api/setup',{password:$('mnew').value});
+    return showAccess(s.error?s:await ask('/api/access'),'Saved');
+  }
+  showAccess(await ask('/api/account',{name:$('mname').value,new:$('mnew').value,password:$('mpass').value,others:$('mothers').checked}),'Saved');
+};
 $('tstart').onclick=()=>{
   secret=[...crypto.getRandomValues(new Uint8Array(32))].map(n=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[n&31]).join('');
   const label=name=>`otpauth://totp/Wallminder${name}?secret=${secret}&issuer=Wallminder`;
@@ -1012,7 +1074,7 @@ $('tsave').onclick=async()=>{
   if(showAccess(await ask('/api/authenticator',off?{off,password}:{secret,code:$('tcode').value,password}),off?'Turned off':''))$('tsays').scrollIntoView({block:'nearest'});
   if($('spare').innerHTML&&!$('spare').offsetParent)alert('Save these recovery codes now. Each one gets you in once if you lose your phone:\n\n'+[...$('spare').children].map(c=>c.textContent).join('\n')); // Settings was closed meanwhile
 };
-for(const [box,button] of [['mebox','msave'],['tform','tsave'],['wpassbox','again']])$(box).onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$(button).click()}};
+for(const [box,button] of [['mebox','msave'],['pname','padd'],['tform','tsave'],['wpassbox','again']])$(box).onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$(button).click()}};
 $('ssosave').onclick=async()=>{
   $('amsg').textContent='Checking';
   const saved=$('ssecret').value.trim();

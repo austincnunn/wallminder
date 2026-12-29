@@ -21,10 +21,10 @@ LIMIT = 10_000_000  # bytes in one answer
 PATIENCE = 120  # seconds for one account
 NS = {"d": "DAV:", "c": "urn:ietf:params:xml:ns:caldav", "s": "http://calendarserver.org/ns/"}
 
-accounts = []  # [{"id", "url", "home", "user", "password"}], from the saved settings and .env
-whose = {}     # "account id|path of a calendar" -> True for the user's own, False for someone else's, where they chose
-got = {}       # account id -> {"calendars": [(path, name, shared)], "events": [(path, event)], "skipped", "ok"}
-cache = {"state": "off", "events": [], "checked": None}  # all accounts together. checked: when the last try ended
+accounts = []  # [{"person", "id", "url", "home", "user", "password"}], from the saved settings and .env
+whose = {}     # person -> {"account id|path of a calendar": True for their own, False for someone else's, where they chose}
+got = {}       # (person, account id) -> {"calendars": [(path, name, shared)], "events": [(path, event)], "skipped", "ok"}
+cache = {"checked": None, "failed": False}  # checked: when the last try ended. failed: it broke off
 
 
 def fastmail_home(user):
@@ -134,46 +134,50 @@ def fetch(account):
     return {"calendars": [(urlsplit(url).path, name, shared) for url, name, shared in found], "events": events, "skipped": skipped, "ok": True}
 
 
-def is_mine(account_id, path, shared):
-    return whose.get(f"{account_id}|{path}", not shared)
+def is_mine(person, account_id, path, shared):
+    return whose.get(person, {}).get(f"{account_id}|{path}", not shared)
 
 
-def combine():
-    """Put all accounts together, with someone else's calendar carrying its name so the page can keep it apart from the user's own."""
-    now = [(a["id"], got.get(a["id"])) for a in list(accounts)]
+def combined(person):
+    """How reading someone's accounts went, and all their events, with someone else's calendar carrying its name so the page can keep it apart from their own."""
+    now = [(a["id"], got.get((person, a["id"]))) for a in list(accounts) if a["person"] == person]
     events = []
     for n, g in now:
-        labels = {path: "" if is_mine(n, path, shared) else name or "Shared" for path, name, shared in g["calendars"]} if g else {}
+        labels = {path: "" if is_mine(person, n, path, shared) else name or "Shared" for path, name, shared in g["calendars"]} if g else {}
         events += [e | {"shared": labels[path]} for path, e in g["events"]] if g else []
-    state = "off" if not now else "error" if any(g and not g["ok"] for _, g in now) else "loading" if any(g is None for _, g in now) else "ok"
-    cache.update(state=state, events=sorted(events, key=lambda e: (e["start"], e["title"])))
+    state = "off" if not now else "error" if cache["failed"] or any(g and not g["ok"] for _, g in now) else "loading" if any(g is None for _, g in now) else "ok"
+    return state, sorted(events, key=lambda e: (e["start"], e["title"]))
 
 
 def refresh():
     """Read every account again. One that fails keeps its last events, and the board says they may be old."""
+    # shortcut: one after the other, so slow servers of many people delay each other. Ask several at once if that takes over 5 minutes
     for account in list(accounts):
+        key = account["person"], account["id"]
         try:
-            got[account["id"]] = net.within(PATIENCE, account["id"], fetch, account)
+            got[key] = net.within(PATIENCE, key, fetch, account)
         except Exception as e:
-            got[account["id"]] = got.get(account["id"], {"calendars": [], "events": [], "skipped": 0}) | {"ok": False}
+            got[key] = got.get(key, {"calendars": [], "events": [], "skipped": 0}) | {"ok": False}
             print("Calendar refresh failed:", type(e).__name__, e, file=sys.stderr, flush=True)
-    for gone in set(got) - {a["id"] for a in accounts}:
+    for gone in set(got) - {(a["person"], a["id"]) for a in accounts}:
         got.pop(gone, None)
-    combine()
+    cache["failed"] = False
 
 
-def listing():
+def listing(person):
     """What Settings shows. Passwords stay on the server."""
     out = []
     for a in accounts:
-        g = got.get(a["id"], {"calendars": [], "skipped": 0, "ok": True})
+        if a["person"] != person:
+            continue
+        g = got.get((person, a["id"]), {"calendars": [], "skipped": 0, "ok": True})
         out.append({"id": a["id"], "user": a["user"], "server": urlsplit(a["url"]).hostname, "env": a["id"] == 0, "ok": g["ok"], "skipped": g["skipped"],
-                    "calendars": [{"key": f'{a["id"]}|{path}', "name": name or "Unnamed", "mine": is_mine(a["id"], path, shared)}
+                    "calendars": [{"key": f'{a["id"]}|{path}', "name": name or "Unnamed", "mine": is_mine(person, a["id"], path, shared)}
                                   for path, name, shared in g["calendars"]]})
     return out
 
 
-def new_account(body):
+def new_account(body, person):
     """Try an account. Returns it without its id, and what was read, so Settings can show its calendars at once."""
     kind, user, password, url = (body.get(k) or "" for k in ("kind", "user", "password", "url"))
     if not all(isinstance(v, str) and len(v) <= 500 for v in (kind, user, password, url)) or kind not in ("fastmail", "icloud", "nextcloud", "other"):
@@ -189,9 +193,9 @@ def new_account(body):
         raise ValueError("Leave the name and password out of the address")
     if kind == "nextcloud" and "/remote.php/" not in url:
         url = url.rstrip("/") + "/remote.php/dav/"
-    if any(a["user"] == user and urlsplit(a["url"]).hostname == urlsplit(url).hostname for a in accounts):
+    if any(a["user"] == user and urlsplit(a["url"]).hostname == urlsplit(url).hostname for a in accounts if a["person"] == person):
         raise ValueError("That account is already here")
-    if len(accounts) >= 10:
+    if sum(a["person"] == person for a in accounts) >= 10:
         raise ValueError("That's the most accounts the board can hold")
     account = {"url": url, "user": user, "password": password}
     try:

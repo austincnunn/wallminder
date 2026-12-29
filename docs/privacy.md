@@ -60,13 +60,15 @@ The board keeps all its data in the storage of Docker on your computer:
 - The drive times that the board found
 - The links of your RSS feeds, and the pictures for your TVs
 - The addresses, keys and names that alerts use
-- Your account
+- The accounts of all people on the board
 
-This data is not encrypted. Thus, protect the computer. The board keeps the password of your account only in a scrambled form. It keeps the secret of the authenticator app without a change, because it must calculate the codes.
+This data is not encrypted. Thus, protect the computer. The board keeps the password of each account only in a scrambled form. It keeps the secret of the authenticator app without a change, because it must calculate the codes.
 
 The board makes a full copy of the data before a restore, and before some updates. It keeps the last three copies. You cannot download them from the page.
 
-A [backup](backup.md) contains the chores and settings, but not your account, your devices or your alerts.
+A [backup](backup.md) contains the names, chores and settings of all people. It does not contain their passwords, their devices or their alerts.
+
+The pages of the board show a person only their own data. But the owner can read the data of all people in a backup. A person who can use the board's computer can also read it.
 
 ## Delete all data
 

@@ -1,6 +1,6 @@
 # Your account
 
-The board has one account. All the people who can change the board use the same name and password. You cannot turn off sign-in.
+Each person on the board has an account with a name and a password. To add a person, see [People and families](people.md). You cannot turn off sign-in.
 
 ## Change your name or password
 
@@ -32,28 +32,33 @@ Devices that are signed in stay signed in. Devices that you add with a code from
 3. Open Settings, then "Devices and sign-in", then "Authenticator app".
 4. Type your password and click "Turn off". Then set it up again on your new phone.
 
-If you do not have a recovery code, use the subsequent procedure.
+If you do not have a recovery code, ask the owner of the board for [a new code](people.md#help-a-person-who-cannot-sign-in). If you are the owner, use the subsequent procedure.
 
 ## Sign in without the password
 
+This procedure is for the owner of the board. Other people [get a new code from the owner](people.md#help-a-person-who-cannot-sign-in).
+
 Use this procedure if you lost the password, the name or the recovery codes. You must have access to the board's computer.
 
-> **Caution:** This procedure signs out all devices, and turns off all alerts and the authenticator app. Your chores stay. If you use your own map server, you must enter it again.
+> **Caution:** This procedure signs out all your devices, and turns off your alerts and your authenticator app. It also removes the connection to a sign-in service. Your chores stay. Other people stay signed in. If you use your own map server, you must enter it again.
 
 1. Open a terminal and go to the `wallminder` folder.
 2. Type this command:
 
        docker compose exec board python app.py reset-password
 
-   **Result:** The terminal shows "Everyone is signed out" and a new setup code. `docker compose logs` does not show this code.
+   **Result:** The terminal shows "The owner is signed out everywhere" and a new setup code. `docker compose logs` does not show this code.
 3. Open the board. Enter the code, a name and a new password.
 4. Click "Next" or "Skip" until the board shows. Your answers are still there.
 5. Sign in again on your phones and computers. [Give each TV a new code](devices.md#put-the-board-on-a-wall-tv).
 
 ## Stop the access of a person
 
+This procedure is for a person who knows your password. If the person has their own account, [remove them](people.md#remove-a-person).
+
 1. [Change the password](#change-your-name-or-password). Keep the mark at "Sign out all other devices, TVs too".
-2. Open Settings, then "Devices and sign-in". Look at "Sign in with Authelia or a similar service". If you did not set it up, remove it.
-3. Open Alerts. If a service that you did not set up is on, turn it off.
-4. If the person knows the name of your ntfy channel, [make a new name](alerts.md#with-ntfy).
-5. Open "Home and maps", then "Map services". Make sure that you know each server. A map server gets the addresses of your appointments.
+2. Open "People" in Settings. If there is a person that you do not know, remove them.
+3. Open "Devices and sign-in". Look at "Sign in with Authelia or a similar service". If you did not set it up, remove it.
+4. Open Alerts. If a service that you did not set up is on, turn it off.
+5. If the person knows the name of your ntfy channel, [make a new name](alerts.md#with-ntfy).
+6. Open "Home and maps", then "Map services". Make sure that you know each server. A map server gets the addresses of your appointments.

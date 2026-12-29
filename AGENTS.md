@@ -39,7 +39,7 @@ It keeps running until you stop it, so start it in the background if you need th
 <http://127.0.0.1:8050> and enter the code with any name and a password of at least 8 characters. Delete the `.db` file to start over.
 
 - The first number is the board's port. The second one, and the one after it (8060 and 8061), are for pretend services.
-- The pretend sign-in service is the button "Sign in with Pretend service". Sam is on the board's list, the stranger isn't.
+- The pretend sign-in service is the button "Sign in with Pretend service". Sam is on the board's list, robin and the stranger aren't.
 - The pretend calendar account: in Settings, add "Another CalDAV server" with the address `http://127.0.0.1:8061`, user name `jo` and password
   `test`.
 - Put `READY=1` in front of the command to skip the setup. The first time, it makes an account, and prints its name, its password and a key for checking the API with `curl`. They keep working until you delete the `.db` file. Everyone always has to sign in.
@@ -82,7 +82,7 @@ GitHub does both by itself, with the files in `.github/workflows/`:
 | `sw.js` | Shows an alert in the browser while the board is closed |
 | `icons/` | The app icon |
 | `app.py` | API, what connects it to the web server, chores, settings, and the loop that checks everything every 5 minutes |
-| `auth.py` | Who may use the board: the account, authenticator codes, codes for phones and TVs, devices, limits on guessing, who a visitor behind a proxy is, and signing in with another service |
+| `auth.py` | Who may use the board: the people, whose setting is whose (`OWN`), authenticator codes, codes for phones and TVs, devices, limits on guessing, who a visitor behind a proxy is, and signing in with another service |
 | `requirements.txt` | The exact versions of the packages |
 | `backup.py` | Copies before updates, backups on a schedule, and restoring them |
 | `caldav.py` | Reads calendar accounts over CalDAV. Never writes to them |
@@ -117,13 +117,17 @@ Keep these as they are unless the change is about them.
 - Later hides a chore until tomorrow (`later`) and never changes the days it repeats on.
 - Pressing Later on the same chore day after day counts as skips in a row (`skips`). Undo takes one back, and Done starts over. Pookie Mode shows its red
   screen before the skip that reaches the number in Settings, and always lets people skip anyway. It is off until someone turns it on.
-- Vacation mode pauses chores on every device. Weekday chores missed while it was on start again from the day it ends.
-- Only the owner's own events drive the countdown. Someone else's calendar gets its own card.
+- Vacation mode pauses one person's chores on all their devices, but not those for everyone. Weekday chores missed while it was on start again from the day it ends.
+- Only a person's own events drive the countdown. Someone else's calendar gets its own card.
 - Automatic drive times get a 15-minute cushion (`CUSHION`). Times set by hand stay exact.
 - Only text that looks like a street address may go to a map service (`is_street`).
-- Nobody can turn signing in off. There is one account for now. Devices and codes already say whose they are, so that more can follow.
+- Nobody can turn signing in off. The first account is the owner's.
+- Everyone has their own data. `db.person` says whose the connection is for. Without it, a personal setting can't be read or saved. Nothing of someone else may
+  show up, unless the owner said that the board is for a family (`family`). Then chores can be `shared`, and a device that only looks shows everyone,
+  unless it is there for one person (`alone`). The server puts the names in front, so the TV apps need no change for that.
+- Only the owner gets to what is for the whole board (`OWNERS`), and to backups, since they hold everyone's data.
 - Only a proxy named in `PROXY` is believed about who a visitor is.
-- A backup never holds the account, devices, sign-in service or alerts.
+- Of signing in, a backup only holds people's names. It never holds passwords, devices, the sign-in service or alerts.
 - A wall TV moves everything a little each minute. The server works out all times for 7 days, so the TV apps need no sun and no address. The Apple TV and
   Android apps follow the same rules as `tv.mjs`, and boards without `tv` in `/api/calendar` only get the moving.
 - Alerts follow the same rules as the countdown, and the iPhone app has a copy of them. They are off until someone turns them on.

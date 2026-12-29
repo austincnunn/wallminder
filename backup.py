@@ -1,7 +1,7 @@
 """Copies of the board's data: before every update, when asked, and on a schedule.
 
-A backup holds chores, settings, calendar passwords and the Google key, but nothing about signing in. So a leaked password or a
-removed device can't come back with an old backup, and the computer it is restored on keeps its own account and devices.
+A backup holds everyone's chores, settings, calendar passwords and the Google key, but of signing in only people's names. So a leaked password
+or a removed device can't come back with an old backup, and the computer it is restored on keeps its own accounts and devices.
 """
 import filecmp
 import json
@@ -22,7 +22,7 @@ import alerts
 import auth
 
 LOCAL = ("password_off", "setup_code", "sso", "backup_state", "push_key", "pushes", "alerted", *alerts.SERVICES)  # settings that belong to this computer
-TABLES = ("items", "travel", "settings")  # drives are left out, since the board just looks them up again
+TABLES = ("accounts", "items", "travel", "settings")  # drives are left out, since the board just looks them up again
 NAME = re.compile(r"wallminder-\d{4}-\d\d-\d\d-\d{6}\.db")
 MARK = ".wallminder"  # a file in the backup folder, to notice when a drive isn't connected
 LARGEST = 50_000_000  # bytes in a file to restore
@@ -71,7 +71,7 @@ def make(path, target):
         copy(path, new)
         with closing(sqlite3.connect(new)) as db:
             with db:
-                db.execute("DELETE FROM accounts")
+                db.execute("UPDATE accounts SET password = '', totp = NULL, totp_last = 0, spare = '[]', sso = ''")
                 db.execute("DELETE FROM devices")
                 db.execute("DELETE FROM codes")
                 db.execute("DELETE FROM drives")
@@ -247,7 +247,7 @@ def check_file(path):
         if len(parts) > 100 or not any(p[:2] == ("table", "items") for p in parts):  # an empty file is a good, empty database
             raise ValueError("no chores table, or too many")
         for kind, name, table, sql in parts:
-            own = table in TABLES + ("drives", "devices", "codes", "accounts", "sqlite_sequence") or re.fullmatch(r"sqlite_stat\d", table)
+            own = table in TABLES + ("drives", "devices", "codes", "sqlite_sequence") or re.fullmatch(r"sqlite_stat\d", table)
             if not own or not (kind == "table" and name == table and "VIRTUAL" not in sql.upper() or kind == "index" and sql is None):
                 raise ValueError("unexpected " + kind)
         for table in {p[2] for p in parts}:  # each name was just checked
@@ -271,14 +271,36 @@ def read(path, columns):
     return rows
 
 
+def match(db, people):
+    """The account here for each one in a backup, and the names of those who had none. Their names decide, and what was the owner's goes to the owner here."""
+    here = {a["name"].casefold(): a["id"] for a in auth.people(db)}
+    ids, new, first = {}, [], min(a["id"] for a in people)
+    for a in people:
+        if a["name"].casefold() in here:
+            ids[a["id"]] = here[a["name"].casefold()]
+    owner = auth.owner(db)["id"]
+    if first not in ids and owner not in ids.values():
+        ids[first] = owner
+    for a in people:
+        if a["id"] not in ids:
+            new.append(a["name"] or "Owner")
+            ids[a["id"]] = db.execute("INSERT INTO accounts (name, password) VALUES (?, '')", (new[-1],)).lastrowid
+    return ids, new
+
+
 def replace(db, rows):
-    """`db` is already held, so nothing else changes meanwhile. The settings of this computer stay."""
-    for table in TABLES:
-        names = [c["name"] for c in db.execute(f"PRAGMA table_info({table})")]
-        if table == "settings":
-            db.execute(f"DELETE FROM settings WHERE name NOT IN ({','.join('?' * len(LOCAL))})", LOCAL)
-        else:
-            db.execute(f"DELETE FROM {table}")
+    """`db` is already held, so nothing else changes meanwhile. The settings of this computer stay, and so does all of someone who isn't in the backup.
+    Returns who is new here."""
+    ids, new = match(db, rows["accounts"])
+    ids[0] = 0  # the settings of the whole board
+    last, theirs = int(auth.get(db, "last_id") or 0), ",".join(map(str, ids.values()))
+    for table in TABLES[1:]:
+        names = [c["name"] for c in db.execute(f"PRAGMA table_info({table})") if c["name"] != "id"]  # a chore gets a new number, since the old one may be in use
+        db.execute(f"DELETE FROM {table} WHERE account IN ({theirs})" + (f" AND name NOT IN ({','.join('?' * len(LOCAL))})" if table == "settings" else ""), LOCAL if table == "settings" else ())
+        if table == "items":
+            db.execute("UPDATE sqlite_sequence SET seq = (SELECT coalesce(max(id), 0) FROM items) WHERE name = 'items'")
         db.executemany(f"INSERT INTO {table} ({','.join(names)}) VALUES ({','.join('?' * len(names))})",
-                       [[r[n] for n in names] for r in rows[table] if table != "settings" or r["name"] not in LOCAL])
-    db.execute("UPDATE sqlite_sequence SET seq = (SELECT coalesce(max(id), 0) FROM items) WHERE name = 'items'")
+                       [[ids[r[n]] if n == "account" else r[n] for n in names] for r in rows[table] if table != "settings" or r["name"] not in LOCAL])
+    if last > int(auth.get(db, "last_id") or 0):  # or a new calendar could get a number that someone's has
+        auth.put(db, "last_id", str(last))
+    return new

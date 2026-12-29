@@ -44,9 +44,9 @@ import net
 import tv
 import webcal
 
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 API, OLDEST_APP = 1, 1  # raise API when an app needs something new here, and OLDEST_APP when older apps stop working
-SCHEMA = 4  # raise it with every change to the tables, which also has to work on an older board
+SCHEMA = 5  # raise it with every change to the tables, which also has to work on an older board
 
 DB = os.environ.get("DB_PATH", "data/board.db")
 PORT = int(os.environ.get("PORT") or 8020)
@@ -69,14 +69,22 @@ DAY_STARTS = 4  # o'clock. A chore ticked after midnight still counts for the ev
 # Open to everyone, since this is how they sign in. Everything else under /api/ needs a signed-in device.
 DOOR = {("GET", "/api/session"), ("POST", "/api/setup"), ("POST", "/api/login"), ("POST", "/api/join"), ("POST", "/api/logout"),
         ("GET", "/api/sso/start"), ("GET", "/api/sso/callback")}
-ACCESS = {("GET", "/api/access"), ("POST", "/api/code"), ("POST", "/api/sso"), ("POST", "/api/password"), ("POST", "/api/account"), ("POST", "/api/authenticator")}
+ACCESS = {("GET", "/api/access"), ("POST", "/api/code"), ("POST", "/api/sso"), ("POST", "/api/password"), ("POST", "/api/account"), ("POST", "/api/authenticator"),
+          ("POST", "/api/people"), ("POST", "/api/family")}
+# What is for the whole board, or shows the data of everyone. Only the owner gets to these.
+OWNERS = {("POST", "/api/settings"), ("POST", "/api/tv"), ("POST", "/api/tv/feeds"), ("POST", "/api/sso"), ("POST", "/api/password"), ("POST", "/api/people"),
+          ("POST", "/api/family"), ("POST", "/api/restore")}
 
 wake = threading.Event()  # set to refresh the calendar and travel times now
 art_wake = threading.Event()  # set to look for new pictures now
 
 
+class Database(sqlite3.Connection):
+    person = None  # whose chores, calendars and settings this connection is for. Until it is set, it can't read or save any
+
+
 def connect(path=None):
-    db = sqlite3.connect(path or DB)
+    db = sqlite3.connect(path or DB, factory=Database)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA secure_delete = ON")  # a removed password or key doesn't stay readable in the file
     return db
@@ -136,24 +144,52 @@ def tables(db):
     for name, kind in (("due", "TEXT"), ("later", "TEXT"), ("dismiss", "INTEGER NOT NULL DEFAULT 0"), ("at", "TEXT"), ("days", "TEXT"), ("skips", "INTEGER NOT NULL DEFAULT 0")):
         if name not in have:
             db.execute(f"ALTER TABLE items ADD COLUMN {name} {kind}")
-    db.execute("CREATE TABLE IF NOT EXISTS travel (title TEXT PRIMARY KEY, minutes INTEGER NOT NULL)")
     db.execute("CREATE TABLE IF NOT EXISTS drives (home TEXT, address TEXT, minutes INTEGER, PRIMARY KEY (home, address))")
-    db.execute("CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    # account: whose it is. In settings, 0 is for the whole board (see auth.OWN).
+    for table, name, kind in (("travel", "title", "minutes INTEGER NOT NULL"), ("settings", "name", "value TEXT NOT NULL")):
+        old = {c["name"] for c in db.execute(f"PRAGMA table_info({table})")}
+        if old and "account" not in old:
+            db.execute(f"ALTER TABLE {table} RENAME TO {table}_old")
+        db.execute(f"CREATE TABLE IF NOT EXISTS {table} (account INTEGER NOT NULL, {name} TEXT NOT NULL, {kind}, PRIMARY KEY (account, {name}))")
+        if old and "account" not in old:
+            db.execute(f"INSERT INTO {table} SELECT 0, {name}, {kind.split()[0]} FROM {table}_old WHERE {name} IS NOT NULL")
+            db.execute(f"DROP TABLE {table}_old")
     auth.init(db)
+    # shared: for everyone, while the board is a family's.
+    for name, kind in (("account", "INTEGER NOT NULL DEFAULT 0"), ("shared", "INTEGER NOT NULL DEFAULT 0")):
+        if name not in have:
+            db.execute(f"ALTER TABLE items ADD COLUMN {name} {kind}")
+    # From before there were several people: all of it is the owner's.
+    first = auth.owner(db)["id"]
+    db.execute("UPDATE items SET account = ? WHERE account = 0", (first,))
+    db.execute("UPDATE travel SET account = ? WHERE account = 0", (first,))
+    db.execute(f"UPDATE settings SET account = ? WHERE account = 0 AND name IN ({','.join('?' * len(auth.OWN))})", (first, *auth.OWN))
 
 
 def load_settings(db):
     global CLOCK
-    saved = dict(db.execute("SELECT name, value FROM settings").fetchall())
+    saved = dict(db.execute("SELECT name, value FROM settings WHERE account = 0").fetchall())
+    own = {name: {r["account"]: json.loads(r["value"]) for r in db.execute("SELECT account, value FROM settings WHERE name = ? AND account != 0 ORDER BY account", (name,))}
+           for name in ("webcals", "accounts", "whose")}
     maps.HOME, maps.GOOGLE_KEY = saved.get("home", ""), saved.get("google_key", "")
     maps.FINDER, maps.ROUTER = saved.get("finder", ""), saved.get("router", "")
     CLOCK = saved.get("clock") or "12"
     use_zone(saved.get("zone") or SERVER_ZONE)
-    webcal.feeds[:] = json.loads(saved.get("webcals", "[]"))
+    webcal.feeds[:] = [f | {"person": person} for person, feeds in own["webcals"].items() for f in feeds]
     artfeeds.feeds[:] = json.loads(saved.get("artfeeds", "[]"))
-    caldav.accounts[:] = caldav.from_env() + json.loads(saved.get("accounts", "[]"))
-    caldav.whose = json.loads(saved.get("whose", "{}"))
-    caldav.combine()
+    caldav.accounts[:] = [a | {"person": auth.owner(db)["id"]} for a in caldav.from_env()] + [a | {"person": person} for person, some in own["accounts"].items() for a in some]
+    caldav.whose = own["whose"]
+
+
+def each(db):
+    """Every person on the board, with `db` set to them meanwhile."""
+    before = db.person
+    try:
+        for a in auth.people(db):
+            db.person = a["id"]
+            yield a
+    finally:
+        db.person = before
 
 
 def use_zone(name):
@@ -165,11 +201,13 @@ def use_zone(name):
         time.tzset()
 
 
-def settings():
+def settings(db):
+    """What Settings shows. Where home is and how it is found are only for the owner."""
+    hidden = {} if db.person == auth.owner(db)["id"] else {"home": "", "google_key": False, "finder": "", "router": "", "art_feeds": []}
     return {"home": maps.HOME, "google_key": bool(maps.GOOGLE_KEY),  # the key itself never leaves the server
             "finder": maps.FINDER, "router": maps.ROUTER, "clock": CLOCK,
-            "zone": os.environ.get("TZ") or "", "version": VERSION, "calendars": webcal.listing(), "accounts": caldav.listing(),
-            "art_feeds": artfeeds.listing(art_folder())}
+            "zone": os.environ.get("TZ") or "", "version": VERSION, "calendars": webcal.listing(db.person), "accounts": caldav.listing(db.person),
+            "art_feeds": artfeeds.listing(art_folder())} | hidden
 
 
 def hold(db, me=None):
@@ -196,7 +234,7 @@ def change_calendars(db, body, me=None):
         raise ValueError("Expected a link")
     if not (isinstance(body.get("url"), str) or type(body.get("id")) is int and chosen or type(body.get("remove")) is int):
         raise ValueError("Expected a link")
-    new = webcal.new_feed(body["url"]) if isinstance(body.get("url"), str) else None
+    new = webcal.new_feed(body["url"], db.person) if isinstance(body.get("url"), str) else None
     hold(db, me)
     feeds = auth.saved(db, "webcals", "[]")
     if new:
@@ -221,10 +259,10 @@ def change_accounts(db, body, me=None):
         raise ValueError("Expected an account")
     choosing = isinstance(body.get("calendar"), str) and isinstance(body.get("mine"), bool)
     adding = not choosing and type(body.get("remove")) is not int
-    if choosing and body["calendar"] not in [c["key"] for a in caldav.listing() for c in a["calendars"]]:
+    if choosing and body["calendar"] not in [c["key"] for a in caldav.listing(db.person) for c in a["calendars"]]:
         raise ValueError("Unknown calendar")
     if adding:
-        new, found = caldav.new_account(body)
+        new, found = caldav.new_account(body, db.person)
     hold(db, me)
     accounts, whose = auth.saved(db, "accounts", "[]"), auth.saved(db, "whose", "{}")  # without the one from .env, which stays there
     if choosing:
@@ -236,7 +274,7 @@ def change_accounts(db, body, me=None):
             raise ValueError("That's the most accounts the board can hold")
         new["id"] = new_id(db, [a["id"] for a in accounts])
         accounts.append(new)
-        caldav.got[new["id"]] = found
+        caldav.got[db.person, new["id"]] = found
     elif body["remove"]:
         accounts = [a for a in accounts if a["id"] != body["remove"]]
         whose = {k: v for k, v in whose.items() if not k.startswith(f"{body['remove']}|")}
@@ -310,7 +348,8 @@ def save_settings(db, body, me=None):
     except (LookupError, TypeError, json.JSONDecodeError, http.client.HTTPException):
         raise ValueError("That map server's answer wasn't understood. Check its address.")
     hold(db, me)
-    db.executemany("INSERT OR REPLACE INTO settings VALUES (?, ?)", new.items())
+    for name, value in new.items():
+        auth.put(db, name, value)
     if any(want[n] != names[n] for n in ("finder", "router")):
         db.execute("DELETE FROM drives")  # another service may know other addresses
     db.commit()
@@ -362,8 +401,7 @@ def day_names(days):
 
 def vacation(db):
     """{"from": day, "until": day or None} while vacation mode is on, otherwise None."""
-    saved = db.execute("SELECT value FROM settings WHERE name = 'vacation'").fetchone()
-    return json.loads(saved[0]) if saved else None
+    return auth.saved(db, "vacation", "null")
 
 
 def set_vacation(db, body, today=None):
@@ -379,15 +417,16 @@ def set_vacation(db, body, today=None):
         good = False
     if not good:
         raise ValueError("The end date must be tomorrow or later")
-    db.execute("INSERT OR REPLACE INTO settings VALUES ('vacation', ?)",
-               (json.dumps({"from": away["from"] if away else today.isoformat(), "until": until}),))
+    auth.put(db, "vacation", json.dumps({"from": away["from"] if away else today.isoformat(), "until": until}))
 
 
 def end_vacation(db, away, day):
-    """Weekday chores that came up while away start again from this day. One already late before then stays late."""
-    for r in db.execute("SELECT id, due, days FROM items WHERE due >= ? AND due < ? AND days IS NOT NULL", (away["from"], day.isoformat())).fetchall():
+    """Weekday chores that came up while away start again from this day. One already late before then stays late, and so does one for everyone,
+    since the others were there."""
+    for r in db.execute("SELECT id, due, days FROM items WHERE due >= ? AND due < ? AND days IS NOT NULL AND account = ? AND NOT (shared AND ?)",
+                        (away["from"], day.isoformat(), db.person, auth.family(db))).fetchall():
         db.execute("UPDATE items SET due = ? WHERE id = ?", (upcoming(r["days"], day).isoformat(), r["id"]))
-    db.execute("DELETE FROM settings WHERE name = 'vacation'")
+    auth.drop(db, "vacation")
 
 
 def finish_vacation(db, today=None):
@@ -402,16 +441,16 @@ def finish_vacation(db, today=None):
 
 
 def hides_all_day(db):
-    return db.execute("SELECT 1 FROM settings WHERE name = 'hide_all_day'").fetchone() is not None
+    return auth.get(db, "hide_all_day") is not None
 
 
 def set_all_day(db, body):
     if not isinstance(body, dict) or not isinstance(body.get("hide"), bool):
         raise ValueError("hide must be true or false")
     if body["hide"]:
-        db.execute("INSERT OR REPLACE INTO settings VALUES ('hide_all_day', 'yes')")
+        auth.put(db, "hide_all_day", "yes")
     else:
-        db.execute("DELETE FROM settings WHERE name = 'hide_all_day'")
+        auth.drop(db, "hide_all_day")
 
 
 POOKIE = {"on": False, "text": "POOKIE WILL BE DISAPPOINTED IN YOU IF YOU SKIP THIS AGAIN", "after": 3}  # after: the skip in a row that it shows up on
@@ -467,6 +506,15 @@ def set_tv(db, body):
     art_wake.set()
 
 
+def set_family(db, body):
+    if not isinstance(body, dict) or not isinstance(body.get("on"), bool):
+        raise ValueError("on must be true or false")
+    if body["on"]:
+        auth.put(db, "family", "yes")
+    else:
+        auth.drop(db, "family")
+
+
 def due_day(r, today):
     """The day a weekday chore is wanted, or None. Auto-dismiss skips a missed one, after the day Later moved it to."""
     if r["days"] and r["dismiss"] and today.isoformat() > max(r["due"], r["later"] or ""):
@@ -516,14 +564,20 @@ def note(freq, done_at, today, due=None, later=None, days=None):
     return f"Done {day:%A}" if freq == "week" else f"Done {day:%b} {day.day}"
 
 
+def seen(db):
+    """Which chores someone sees and may change, as a condition and its values: their own, and in a family also those for everyone."""
+    return "(account = ? OR shared AND ?)", (db.person, auth.family(db))
+
+
 def listing(db, today=None, now=None):
     clock = datetime.now()
     today = today or chore_day(clock)
     now = now or (f"{clock:%H:%M}" if clock.hour >= DAY_STARTS else "24:00")  # after midnight every part of the day has come
-    out, away = [], vacation(db)
-    for r in db.execute("SELECT * FROM items ORDER BY id"):
+    out, away, family, (some, whom) = [], vacation(db), auth.family(db), seen(db)
+    for r in db.execute(f"SELECT * FROM items WHERE {some} ORDER BY id", whom):
+        shared = bool(r["shared"] and family)
         due = due_day(r, today)
-        if away and r["days"] and away["from"] <= due < today.isoformat():  # missed while away, so not late
+        if away and not shared and r["days"] and away["from"] <= due < today.isoformat():  # missed while away, so not late
             due = upcoming(r["days"], today).isoformat()
         done = is_done(r["freq"], r["done_at"], today, due, r["days"])
         if r["freq"] == "once" and done and chore_day(datetime.fromtimestamp(r["done_at"])) != today:
@@ -544,10 +598,14 @@ def listing(db, today=None, now=None):
             words = f"{dict(PARTS)[at]}. {words}"
         out.append({"id": r["id"], "name": r["name"], "freq": r["freq"], "group": group, "done": done,
                     "weekdays": [int(n) for n in r["days"]] if r["days"] else None,
-                    "dismiss": bool(r["dismiss"]), "now": wanted, "later": later, "due": due,
+                    "dismiss": bool(r["dismiss"]), "shared": shared, "now": wanted, "later": later, "due": due,
                     "skips": r["skips"], "at": at, "wait": bool(wanted and at and at > now and not late), "note": words})
-    # Chores whose time has come go first, the ones still waiting for theirs go last. Those for a later day go by day.
-    return sorted(out, key=lambda i: (2 if i["wait"] else 0 if i["now"] and i["at"] else 1, i["now"] and i["at"] or "", i["group"] == "ahead" and i["due"] or ""))
+    return in_order(out)
+
+
+def in_order(items):
+    """Chores whose time has come go first, the ones still waiting for theirs go last. Those for a later day go by day."""
+    return sorted(items, key=lambda i: (2 if i["wait"] else 0 if i["now"] and i["at"] else 1, i["now"] and i["at"] or "", i["group"] == "ahead" and i["due"] or ""))
 
 
 def fields(body):
@@ -581,7 +639,7 @@ def fields(body):
         if body["at"] not in [None, *dict(PARTS)]:
             raise ValueError("at must be when a part of the day starts, or null")
         out["at"] = body["at"]
-    for name in ("done", "later", "dismiss"):
+    for name in ("done", "later", "dismiss", "shared"):
         if name in body:
             if not isinstance(body[name], bool):
                 raise ValueError(f"{name} must be true or false")
@@ -601,15 +659,23 @@ def add(db, body, today=None):
         raise ValueError("Name and frequency are required")
     days = f.get("days") if f["freq"] == "week" else None
     due = upcoming(days, today).isoformat() if days else not_past(f.get("due"), today) if f["freq"] == "once" else None
-    db.execute("INSERT INTO items (name, freq, days, due, dismiss, at) VALUES (?, ?, ?, ?, ?, ?)",
-               (f["name"], f["freq"], days, due, bool(days) and f.get("dismiss", False), f.get("at")))
+    db.execute("INSERT INTO items (name, freq, days, due, dismiss, at, account, shared) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+               (f["name"], f["freq"], days, due, bool(days) and f.get("dismiss", False), f.get("at"), db.person, for_all(db, f)))
+
+
+def for_all(db, f):
+    if f.get("shared") and not auth.family(db):
+        raise ValueError("Chores can only be for everyone on a family's board")
+    return f.get("shared", False)
 
 
 def change(db, item_id, body, now=None):
     f = fields(body)
     now = int(now or time.time())
-    db.execute("BEGIN IMMEDIATE")
-    r = db.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone()
+    if not db.in_transaction:
+        db.execute("BEGIN IMMEDIATE")
+    some, whom = seen(db)
+    r = db.execute(f"SELECT * FROM items WHERE id = ? AND {some}", (item_id, *whom)).fetchone()
     if r is None:
         raise KeyError(item_id)
     today = chore_day(datetime.fromtimestamp(now))
@@ -646,50 +712,94 @@ def change(db, item_id, body, now=None):
     db.execute("UPDATE items SET name = ?, freq = ?, done_at = ?, prev_done_at = ?, days = ?, due = ?, later = ?, dismiss = ?, at = ?, skips = ? WHERE id = ?",
                (f.get("name", r["name"]), freq, done_at, prev, days, due, later, bool(days) and f.get("dismiss", r["dismiss"]),
                 f.get("at", r["at"]), skips, item_id))
+    if "shared" in f and f["shared"] != bool(r["shared"]):  # one that is no longer for everyone goes to whoever said so
+        db.execute("UPDATE items SET shared = ?, account = ? WHERE id = ?", (for_all(db, f), r["account"] if f["shared"] else db.person, item_id))
 
 
-def everything():
-    """The events of all accounts and web calendars. Someone else's carry the name of their calendar."""
-    own = {f["id"]: {"drives": f.get("travel", True)} | ({} if f.get("mine", True) else {"shared": f["name"]}) for f in webcal.feeds}  # one just removed is gone at once
-    found = [e | own[n] for n, g in webcal.got.copy().items() if n in own for e in g["events"]]
+def everything(person):
+    """The events of all of someone's accounts and web calendars. Someone else's carry the name of their calendar."""
+    own = {f["id"]: {"drives": f.get("travel", True)} | ({} if f.get("mine", True) else {"shared": f["name"]}) for f in webcal.feeds if f["person"] == person}  # one just removed is gone at once
+    found = [e | own[n] for (whose, n), g in webcal.got.copy().items() if whose == person and n in own for e in g["events"]]
     once = {}
-    for e in found + [e | {"drives": True} for e in caldav.cache["events"]]:
+    for e in found + [e | {"drives": True} for e in caldav.combined(person)[1]]:
         key = e["start"], e["title"], e["end"], e["shared"]  # one meeting can be on two calendars, and either can say no to drives
         once[key] = e | {"drives": e["drives"] and once.get(key, e)["drives"]}
     return [once[k] for k in sorted(once)]
 
 
-def state():
-    """How reading the calendars went. Without an account, the web calendars decide."""
-    if caldav.cache["state"] != "off" or not webcal.feeds:
-        return caldav.cache["state"]
-    tried = [webcal.got.get(f["id"]) for f in webcal.feeds]
+def state(person):
+    """How reading someone's calendars went. Without an account, the web calendars decide."""
+    accounts, feeds = caldav.combined(person)[0], [f for f in webcal.feeds if f["person"] == person]
+    if accounts != "off" or not feeds:
+        return accounts
+    tried = [webcal.got.get((person, f["id"])) for f in feeds]
     return "loading" if None in tried else "ok" if any(t["ok"] for t in tried) else "error"
 
 
 def calendar(db):
     # A time set by hand belongs to the event's name, so it covers every later visit and beats the automatic one.
-    manual = dict(db.execute("SELECT title, minutes FROM travel").fetchall())
+    manual = dict(db.execute("SELECT title, minutes FROM travel WHERE account = ?", (db.person,)).fetchall())
     auto = maps.drives(db)
     away, hide = vacation(db), hides_all_day(db)
     # old: a web calendar failed. Kept apart from state, which the iPhone's alerts wait for.
-    # backup_failed: Settings says why.
+    # backup_failed: Settings says why, to the owner.
     events = [e | {"manual": manual.get(e["title"]), "auto": auto.get(e["address"]) if e["drives"] else None,
-                   "live": maps.live.get((e["address"], e["start"])) if e["drives"] else None} for e in everything() if not (hide and e["all_day"])]
-    return {"backup_failed": bool(backup.state(db)["error"]), "state": state(), "old": not all(f["ok"] for f in webcal.listing()) or bool(caldav.cache["checked"]) and time.time() * 1000 - caldav.cache["checked"] > 1_200_000, "checked": caldav.cache["checked"], "cushion": maps.CUSHION, "clock": CLOCK,
+                   "live": maps.live.get((e["address"], e["start"])) if e["drives"] else None} for e in everything(db.person) if not (hide and e["all_day"])]
+    return {"backup_failed": db.person == auth.owner(db)["id"] and bool(backup.state(db)["error"]), "state": state(db.person), "old": not all(f["ok"] for f in webcal.listing(db.person)) or bool(caldav.cache["checked"]) and time.time() * 1000 - caldav.cache["checked"] > 1_200_000, "checked": caldav.cache["checked"], "cushion": maps.CUSHION, "clock": CLOCK,
             "dates": True,  # for the apps: this board knows one-offs for a day
             "drives_by": "google" if maps.FINDER == "google" else "osm",
             "vacation": {"on": bool(away), "until": away and away["until"]}, "hide_all_day": hide, "pookie": auth.saved(db, "pookie", json.dumps(POOKIE)),
-            "tv": tv.shown(wall_tv(db), maps.home_place() or tv.city(os.environ.get("TZ") or ""), events, maps.CUSHION, datetime.now(), art_folder()),
-            "events": events}
+            "family": auth.family(db), "tv": on_tv(db, events), "events": events}
+
+
+def on_tv(db, events):
+    return tv.shown(wall_tv(db), maps.home_place() or tv.city(os.environ.get("TZ") or ""), events, maps.CUSHION, datetime.now(), art_folder())
+
+
+# A family's wall TV. The names are part of the text, so that every app shows them.
+
+def names(some, everyone):
+    """In front of what is only for some of them."""
+    return "" if len(some) == len(everyone) else (", ".join(some[:-1]) + " and " if some[1:] else "") + some[-1] + ": "
+
+
+def all_items(db):
+    """Everyone's chores, in turns, since a TV shows only the first few. One for all of them is there once, and wanted as long as someone is home."""
+    everyone, out = [a["name"] for a in auth.people(db)], {}
+    for a in each(db):
+        for n, i in enumerate(listing(db)):
+            if i["id"] not in out or i["now"]:
+                out[i["id"]] = n, i if i["shared"] else i | {"name": names([a["name"]], everyone) + i["name"]}
+    return in_order(i for _, i in sorted(out.values(), key=lambda turn: turn[0]))
+
+
+def all_calendars(db):
+    """Everyone's events. One that several of them have is there once, and not again under a calendar that one of them shares with another."""
+    everyone, each_one = [a["name"] for a in auth.people(db)], [(a["name"], calendar(db)) for a in each(db)]
+    own, whose, theirs = {}, {}, {}
+    for name, cal in each_one:
+        for e in cal["events"]:
+            key = e["start"], e["title"], e["end"]
+            if e["shared"]:
+                theirs[key + (e["shared"],)] = e
+            elif name not in whose.setdefault(key, []):
+                whose[key].append(name)
+                own[key] = max(own.get(key, e), e, key=lambda e: alerts.travel(e, maps.CUSHION))  # nobody is told to leave too late
+    events = [e | {"title": names(whose[key], everyone) + e["title"]} for key, e in own.items()] + [e for key, e in theirs.items() if key[:3] not in own]
+    events.sort(key=lambda e: (e["start"], e["title"]))
+    cals = [cal for _, cal in each_one]
+    states, away = [c["state"] for c in cals], [c["vacation"] for c in cals]
+    return cals[0] | {"state": next(s for s in ("error", "loading", "ok", "off") if s in states), "old": any(c["old"] for c in cals),
+                      "vacation": away[0] if all(v["on"] for v in away) else {"on": False, "until": None}, "tv": on_tv(db, events), "events": events}
 
 
 def check():
     caldav.refresh()
     webcal.refresh()
     with closing(connect()) as db:
-        maps.fill(db, [e["address"] for e in everything() if e["drives"] and not e["shared"] and not e["all_day"]])
-        maps.check_traffic([e for e in calendar(db)["events"]
+        soon = sorted((e for a in auth.people(db) for e in everything(a["id"])), key=lambda e: e["start"])
+        maps.fill(db, [e["address"] for e in soon if e["drives"] and not e["shared"] and not e["all_day"]])
+        maps.check_traffic([e for _ in each(db) for e in calendar(db)["events"]
                             if e["auto"] and e["manual"] is None and not e["shared"] and not e["all_day"]])
         if wall_tv(db)["night"] in ("sun", "art"):
             maps.settle()
@@ -700,7 +810,7 @@ def keep_fresh():
         try:
             check()
         except Exception as e:  # nothing may end this loop, or the calendar would freeze without a word
-            caldav.cache["state"] = "error"
+            caldav.cache["failed"] = True
             print("Check failed:", type(e).__name__, e, file=sys.stderr, flush=True)
         caldav.cache["checked"] = int(time.time() * 1000)
         wake.wait(300)
@@ -744,14 +854,24 @@ def keep_proxies():
         time.sleep(15)
 
 
+def alert(db):
+    """One person's alerts. What goes wrong with them doesn't keep the others from getting theirs."""
+    try:
+        finish_vacation(db)
+        db.commit()
+        now, cal, items = datetime.now(), calendar(db)["events"], listing(db)
+        alerts.check(db, now, lambda choice: alerts.coming(cal, items, maps.CUSHION, DAY_STARTS, choice, now, clock_words))
+    except Exception as e:
+        db.rollback()
+        print("Alerts failed:", type(e).__name__, e, file=sys.stderr, flush=True)
+
+
 def keep_alerting():
     while True:
         try:
             with closing(connect()) as db:
-                finish_vacation(db)
-                db.commit()
-                now, cal, items = datetime.now(), calendar(db)["events"], listing(db)
-                alerts.check(db, now, lambda choice: alerts.coming(cal, items, maps.CUSHION, DAY_STARTS, choice, now, clock_words))
+                for _ in each(db):
+                    alert(db)
         except Exception as e:  # the next round may work
             print("Alert check failed:", type(e).__name__, e, file=sys.stderr, flush=True)
         time.sleep(30)
@@ -790,7 +910,7 @@ def good_setting(name, value):
         return value in ("12", "24")
     if name == "zone":
         return ZoneInfo(value)
-    if name == "hide_all_day":
+    if name in ("hide_all_day", "family"):
         return value == "yes"
     if name == "last_id":
         return 0 <= int(value) < 10**15
@@ -814,7 +934,7 @@ def good_setting(name, value):
         return isinstance(value, dict) and len(value) <= 1000 and all(isinstance(v, bool) for v in value.values())
 
 
-KNOWN = {"home", "google_key", "finder", "router", "clock", "zone", "hide_all_day", "last_id", "vacation", "backup", "webcals", "accounts", "whose", "pookie", "tv", "artfeeds"}
+KNOWN = {"family", "home", "google_key", "finder", "router", "clock", "zone", "hide_all_day", "last_id", "vacation", "backup", "webcals", "accounts", "whose", "pookie", "tv", "artfeeds"}
 
 
 def like_link(url):
@@ -831,9 +951,13 @@ def check_rows(rows):
     whole = lambda n, low, high: type(n) is int and low <= n <= high
     text = lambda t, longest: isinstance(t, str) and len(t) <= longest
     good = all(len(rows[t]) <= 20_000 for t in rows)
+    people = sorted(rows["accounts"], key=lambda a: a["id"])
+    ids = {a["id"] for a in people}
+    good = (good and 0 < len(people) <= auth.PEOPLE and all(whole(a["id"], 1, 10**15) and text(a["name"], 60) and (a is people[0] or a["name"].strip()) for a in people)
+            and len({a["name"].casefold() for a in people}) == len(people) and all(r["account"] in ids for t in ("items", "travel") for r in rows[t]))
     for r in rows["items"]:
         f = fields({"name": r["name"], "freq": r["freq"], "at": r["at"]})  # raises on its own
-        good = (good and f["name"] == r["name"] and whole(r["id"], 1, 10**15) and whole(r["dismiss"], 0, 1) and whole(r["skips"], 0, 10**6)
+        good = (good and f["name"] == r["name"] and whole(r["id"], 1, 10**15) and whole(r["dismiss"], 0, 1) and whole(r["shared"], 0, 1) and whole(r["skips"], 0, 10**6)
                 and all(r[t] is None or whole(r[t], 0, 2**32) for t in ("done_at", "prev_done_at")) and all(r[d] is None or is_day(r[d]) for d in ("due", "later"))
                 and (r["days"] is None and (r["due"] is None or r["freq"] == "once") or r["freq"] == "week" and r["due"] and isinstance(r["days"], str) and re.fullmatch("[0-6]{1,7}", r["days"], re.ASCII)))
     good = good and all(text(r["title"], 1000) and whole(r["minutes"], 0, 240) for r in rows["travel"])
@@ -842,18 +966,18 @@ def check_rows(rows):
 
     def fine(r):
         try:
-            return isinstance(r["value"], str) and good_setting(r["name"], r["value"])
+            return isinstance(r["value"], str) and (r["account"] in ids if r["name"] in auth.OWN else r["account"] == 0) and good_setting(r["name"], r["value"])
         except Exception:
             return False
 
     known = [r for r in rows["settings"] if r["name"] in KNOWN]
     rows["settings"] = [r for r in known if fine(r)]
-    return [r["name"] for r in known if r not in rows["settings"]]
+    return sorted({r["name"] for r in known if r not in rows["settings"]})
 
 
 def restore(db, source, held):
     """Put a backup's data in place of the board's, all or nothing. `held` takes hold of the database, once the file turned out to be good.
-    Returns the servers that the restored settings talk to, so the owner can see if one is a stranger's, and the settings left out."""
+    Returns the servers that the restored settings talk to, so the owner can see if one is a stranger's, the settings left out, and who is new here."""
     wrong = "That file isn't a Wallminder backup, or it is damaged. Nothing was changed."
     with backup.workspace(DB) as work:
         new = os.path.join(work, "new.db")
@@ -870,9 +994,10 @@ def restore(db, source, held):
         backup.keep(DB)
         held()
         try:
-            backup.replace(db, rows)
+            new = backup.replace(db, rows)
             load_settings(db)
-            json.dumps([listing(db), calendar(db), settings()])
+            for _ in each(db):
+                json.dumps([listing(db), calendar(db), settings(db)])
             db.commit()
         except Exception as e:
             print("Restore failed:", type(e).__name__, e, file=sys.stderr, flush=True)
@@ -881,13 +1006,12 @@ def restore(db, source, held):
             raise ValueError(wrong)
     webcal.got.clear()  # what was read for the calendars from before
     caldav.got.clear()
-    caldav.combine()
     maps.live.clear()
     maps.guesses.clear()
     maps.failed.clear()
     wake.set()
     addresses = [maps.FINDER, maps.ROUTER] + [a["url"] for a in caldav.accounts] + [f["url"] for f in webcal.feeds + artfeeds.feeds]
-    return {"servers": sorted({urlsplit(a).hostname or a for a in addresses if "://" in a}), "left_out": left_out}
+    return {"servers": sorted({urlsplit(a).hostname or a for a in addresses if "://" in a}), "left_out": left_out, "new_people": new}
 
 
 def set_travel(db, body):
@@ -895,11 +1019,11 @@ def set_travel(db, body):
     if not isinstance(title, str) or not 1 <= len(title) <= 1000:
         raise ValueError("Unknown event")
     if minutes is None:  # back to automatic
-        db.execute("DELETE FROM travel WHERE title = ?", (title,))
+        db.execute("DELETE FROM travel WHERE account = ? AND title = ?", (db.person, title))
         return
     if type(minutes) is not int or not 0 <= minutes <= 240:
         raise ValueError("Travel time must be 0 to 240 minutes")
-    db.execute("INSERT OR REPLACE INTO travel VALUES (?, ?)", (title, minutes))
+    db.execute("INSERT OR REPLACE INTO travel (account, title, minutes) VALUES (?, ?, ?)", (db.person, title, minutes))
 
 
 class Handler:
@@ -922,8 +1046,7 @@ class Handler:
         if not self.upload:
             return 10_000
         with closing(connect()) as db:
-            me = auth.who(db, self.headers)
-        return backup.LARGEST if me and not me["look"] else 0
+            return backup.LARGEST if auth.is_owner(db, auth.who(db, self.headers)) else 0
 
     def handle(self):
         try:
@@ -986,6 +1109,9 @@ class Handler:
                     return self.art(path.removeprefix("/api/art/"))
                 if me["look"] and (self.command, self.path) not in {("GET", "/api/items"), ("GET", "/api/calendar")}:
                     raise auth.Refused(403, "This device can only look")
+                if ((self.command, self.path) in OWNERS or self.path.startswith("/api/backup")) and not auth.is_owner(db, me):
+                    raise auth.Refused(403, "Only the owner of this board can do that")
+                db.person = me["account"]
                 self.board(db, me)
         except auth.Refused as e:
             self.reply(e.status, {"error": str(e)}, headers=[("Retry-After", str(e.wait))] if e.wait else ())
@@ -1008,19 +1134,19 @@ class Handler:
         """Signing in and out, the only part of the API that is open to everyone."""
         if path == "/api/session":
             return 200, auth.session(db, me) | {"readable": auth.readable(self.headers, self.peer), "api": API, "oldest_app": OLDEST_APP}
-        name, look = None, False
+        name, look, alone = None, False, False
         if path == "/api/sso/start":
             to, secret = auth.sso_start(db)
             return 302, b"", "text/plain", [("Location", to), self.cookie(auth.FLOW, secret, 600, "/api/sso")]
         if path == "/api/sso/callback":
             over = self.cookie(auth.FLOW, "", 0, "/api/sso")
             try:
-                name = auth.sso_finish(db, dict(parse_qsl(query)), self.headers, self.visitor)
+                account, name = auth.sso_finish(db, dict(parse_qsl(query)), self.headers, self.visitor)
             except Exception as e:  # whatever the service sent, nobody gets in
                 complain("Sign-in with the other service failed:", type(e).__name__, e)
                 problem = "list" if isinstance(e, auth.Refused) and e.status == 403 else "wait" if isinstance(e, auth.Refused) else "failed"
                 return 302, b"", "text/plain", [("Location", "/?problem=" + problem), over]
-            key = auth.add_device(db, self.headers, "sso", auth.owner(db)["id"], name=f"{auth.device_name(self.headers.get('User-Agent', ''))}, {name}")
+            key = auth.add_device(db, self.headers, "sso", account, name=f"{auth.device_name(self.headers.get('User-Agent', ''))}, {name}")
             db.commit()  # before the browser comes back with it
             return 302, b"", "text/plain", [("Location", "/"), over, self.cookie(auth.COOKIE, key, auth.KEEP)]
         body = self.body()
@@ -1039,9 +1165,9 @@ class Handler:
             if not account:
                 return 200, {"code": True}  # the password was right, and the page asks for this too
         else:
-            account, look = auth.join(db, body, self.visitor)
+            account, look, alone = auth.join(db, body, self.visitor)
             name = body["name"].strip() if isinstance(body.get("name"), str) else None
-        key = auth.add_device(db, self.headers, "code" if path == "/api/join" else "password", account, look, name)
+        key = auth.add_device(db, self.headers, "code" if path == "/api/join" else "password", account, look, name, alone)
         db.commit()
         if path == "/api/setup":
             auth.fresh = auth.digest(key), time.time()
@@ -1054,12 +1180,12 @@ class Handler:
         """Devices and ways to sign in."""
         more = {}
         gone = re.fullmatch(r"/api/devices/(\d{1,18})", self.path)
-        if self.path not in ("/api/code", "/api/sso", "/api/password", "/api/account", "/api/authenticator") and not (self.command == "DELETE" and gone):  # these check after a slow step
+        if self.path not in ("/api/code", "/api/sso", "/api/password", "/api/account", "/api/authenticator", "/api/people") and not (self.command == "DELETE" and gone):  # these check after a slow step
             auth.still(db, me)
         if self.command == "DELETE" and gone:
             auth.sure(db, self.body(), me)
-            db.execute("DELETE FROM devices WHERE id = ?", (int(gone[1]),))
-            db.execute("DELETE FROM codes")  # it may have made one to come back with
+            db.execute("DELETE FROM devices WHERE id = ? AND account = ?", (int(gone[1]), me["account"]))
+            db.execute("DELETE FROM codes WHERE account = ?", (me["account"],))  # it may have made one to come back with
             auth.forget_friends()
         elif self.path == "/api/code":
             return {"code": auth.new_code(db, self.body(), me), "minutes": auth.CODE_MINUTES}
@@ -1071,6 +1197,11 @@ class Handler:
             auth.change_account(db, self.body(), me)
         elif self.path == "/api/authenticator":
             more = {"spare": auth.set_authenticator(db, self.body(), me)}
+        elif self.path == "/api/people":
+            code = auth.change_people(db, self.body(), me)
+            more = {"code": code, "minutes": auth.CODE_MINUTES}
+        elif self.path == "/api/family":
+            set_family(db, self.body())
         peer = auth.number(self.peer)
         unnamed = "X-Forwarded-For" in self.headers and not auth.is_proxy(peer)  # the owner's own visit came through it, so it isn't a stranger's
         return auth.access(db, me) | {"proxy": str(peer) if unnamed else None} | more
@@ -1124,6 +1255,8 @@ class Handler:
         if (self.command, self.path) in ACCESS or self.command == "DELETE" and self.path.startswith("/api/devices/"):
             result = self.access(db, me)
             db.commit()
+            if self.path == "/api/people":
+                load_settings(db)  # the calendars of someone who was removed are gone
             return self.reply(200, result)
         if self.path.startswith("/api/backup") or self.path == "/api/restore":
             return self.backups(db, me)
@@ -1139,12 +1272,15 @@ class Handler:
         finish_vacation(db)
         db.commit()  # change() starts its own
         slow = {"/api/calendars": change_calendars, "/api/accounts": change_accounts, "/api/tv/feeds": change_art_feeds}
+        if self.command != "GET" and self.path not in (*slow, "/api/settings"):  # those hold the database themselves, after a slow step
+            hold(db, me)
+        everyones = me["look"] and not me["alone"] and auth.family(db)
         if self.path in slow:
             slow[self.path](db, self.body(), me)
-            result = settings()
+            result = settings(db)
         elif self.path == "/api/settings":
             found = save_settings(db, self.body(), me) if self.command == "POST" else ""
-            result = settings() | {"found": found}
+            result = settings(db) | {"found": found}
         elif not m:
             if self.path == "/api/refresh":
                 self.body()  # only to refuse other websites
@@ -1159,15 +1295,16 @@ class Handler:
                 set_vacation(db, self.body())
             elif self.command == "POST":
                 set_travel(db, self.body())
-            result = calendar(db)
+            result = all_calendars(db) if everyones else calendar(db)
         elif self.command == "POST":
             add(db, self.body())
         elif self.command == "PATCH":
             change(db, int(m[1]), self.body())
         elif self.command == "DELETE":
-            db.execute("DELETE FROM items WHERE id = ?", (int(m[1]),))
+            some, whom = seen(db)
+            db.execute(f"DELETE FROM items WHERE id = ? AND {some}", (int(m[1]), *whom))
         if m:
-            result = listing(db)
+            result = all_items(db) if everyones else listing(db)
         db.commit()
         self.reply(200, result)
 
@@ -1311,7 +1448,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["reset-password"]:
         with closing(connect()) as db, db:
             code = auth.reset(db)
-        print(f"Everyone is signed out. Open the board and enter this setup code: {code}")
+        print(f"The owner is signed out everywhere. Open the board and enter this setup code: {code}")
         sys.exit()
     soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
     with suppress(ValueError, OSError):

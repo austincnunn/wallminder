@@ -49,7 +49,7 @@ With an address that starts with `http://`, other people on the same network can
 
 ## Sign in with your own service
 
-This section is for people who operate a service such as Authelia, Authentik or Keycloak. The service must have OpenID Connect and an address that starts with `https://`. It signs you in to the same account as your password.
+This section is for people who operate a service such as Authelia, Authentik or Keycloak. The service must have OpenID Connect and an address that starts with `https://`. It signs you in to the same account as your password. Only the owner of the board can connect it.
 
 1. On the board, open Settings, then "Devices and sign-in", then "Sign in with Authelia or a similar service".
 2. Copy the redirect address. It ends in `/api/sso/callback`.
@@ -63,6 +63,7 @@ This section is for people who operate a service such as Authelia, Authentik or 
 
 Read these notes:
 
+- All the people on these lists get into the account of the owner. For a person with their own account, see [Let a person sign in with your own service](people.md#let-a-person-sign-in-with-your-own-service).
 - The board does not ask these people for a code from its authenticator app. Set up a second factor in your service.
 - If you remove a person from the list, also remove the phones that the person added with a code.
 - Keep "Allow the password too" on. Then you can sign in when the service does not operate.

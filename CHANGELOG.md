@@ -2,6 +2,15 @@
 
 Newest first. The number is the one in Settings, under About.
 
+## 1.3.0, not released yet
+
+- Several people can use one board. Each one signs in with their own name, and has their own chores, calendars, travel times, alerts and devices. You invite
+  them in Settings, under People. What is on your board now stays yours
+- You can say that a board is for a family. Then a chore can be for everyone, and a wall TV can show what everyone has to do, with their names. It's off
+  until you turn it on
+- Only the owner, whoever set up the board, can change its settings and open its backups. A backup holds what everyone has
+- `reset-password` signs out only the owner
+
 ## 1.2.1, December 2026
 
 - A chore can happen just once on a day you pick. Until that day, it waits under "Coming up". If you miss it, it stays until you do it

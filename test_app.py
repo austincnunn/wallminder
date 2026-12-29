@@ -56,6 +56,7 @@ class Base(unittest.TestCase):
         app.DB = os.path.join(self.dir.name, "t.db")
         app.init()
         self.db = app.connect()
+        self.db.person = 1  # the owner
 
     def board(self):
         """Serves the board for real. Returns its port."""
@@ -73,7 +74,7 @@ class Base(unittest.TestCase):
     def account(self, events=()):
         """An account that was read a moment ago."""
         os.environ.update(FASTMAIL_USER="me@example.com", FASTMAIL_APP_PASSWORD="pw")
-        caldav.got[0] = {"calendars": [("/mine/", "Mine", False), ("/sam/", "Sam", True)], "skipped": 0, "ok": True,
+        caldav.got[1, 0] = {"calendars": [("/mine/", "Mine", False), ("/sam/", "Sam", True)], "skipped": 0, "ok": True,
                          "events": [("/sam/" if e.get("shared") else "/mine/", e) for e in events]}
         app.load_settings(self.db)
 
@@ -231,7 +232,7 @@ class Board(Base):
         app.add(self.db, {"name": "D", "freq": "once", "due": "2027-02-10"}, wed)
         self.assertEqual([(i["name"], i["note"]) for i in app.listing(self.db, date(2027, 2, 2)) if i["group"] == "ahead"],
                          [("D", "Just once, on Feb 10."), ("B", "Just once, on Feb 20."), ("C", "Just once, on Feb 10, 2028.")])
-        app.check_rows({"items": [dict(r) for r in self.db.execute("SELECT * FROM items")], "travel": [], "settings": []})
+        app.check_rows({"items": [dict(r) for r in self.db.execute("SELECT * FROM items")], "travel": [], "settings": [], "accounts": [{"id": 1, "name": ""}]})
 
     def test_later_moves_one_time_only(self):
         app.add(self.db, {"name": "Bins", "freq": "week", "weekdays": [6]}, date(2027, 1, 12))
@@ -386,11 +387,11 @@ class Board(Base):
         with mock.patch.object(webcal, "get", get), mock.patch.object(tv, "failed", {}):
             app.change_art_feeds(self.db, {"url": " feed:https://x.example/secret "})
             self.assertRaises(ValueError, app.change_art_feeds, self.db, {"url": "https://x.example/secret"})
-            self.assertEqual(app.settings()["art_feeds"], [{"id": 1, "name": "Sky now", "ok": True, "good": 0, "bad": 0, "waiting": 4}])
-            self.assertNotIn("secret", json.dumps([app.settings(), app.calendar(self.db)]))
+            self.assertEqual(app.settings(self.db)["art_feeds"], [{"id": 1, "name": "Sky now", "ok": True, "good": 0, "bad": 0, "waiting": 4}])
+            self.assertNotIn("secret", json.dumps([app.settings(self.db), app.calendar(self.db)]))
             while wait := tv.fetch(s, folder, now):
                 self.assertEqual(wait, 5)
-            self.assertEqual(app.settings()["art_feeds"], [{"id": 1, "name": "Sky now", "ok": True, "good": 2, "bad": 2, "waiting": 0}])
+            self.assertEqual(app.settings(self.db)["art_feeds"], [{"id": 1, "name": "Sky now", "ok": True, "good": 2, "bad": 2, "waiting": 0}])
             count = len(asked)
             tv.fetch(s, folder, now + timedelta(days=1))
             self.assertEqual(len(asked), count)  # those that were no good aren't asked for again
@@ -407,7 +408,7 @@ class Board(Base):
                 artfeeds.refresh()
             self.assertNotIn("secret", said.getvalue())
             tv.fetch(s, folder, now)
-            self.assertEqual([(f["ok"], f["good"]) for f in app.settings()["art_feeds"]], [(False, 2)])
+            self.assertEqual([(f["ok"], f["good"]) for f in app.settings(self.db)["art_feeds"]], [(False, 2)])
             app.change_art_feeds(self.db, {"remove": 1})
             tv.fetch(s, folder, now)
             artfeeds.save(folder)
@@ -670,7 +671,7 @@ class Board(Base):
 
     def test_http(self):
         port = self.board()
-        key = {"Authorization": "Bearer " + auth.add_device(self.db, {}, "code", auth.add_account(self.db, "Sam", PASSWORD))}
+        key = {"Authorization": "Bearer " + auth.add_device(self.db, {}, "code", auth.first_account(self.db, "Sam", PASSWORD))}
         self.db.commit()
 
         def call(method, path="", body=None, kind="application/json"):
@@ -763,7 +764,7 @@ class Backups(Base):
         auth.put(self.db, "google_key", "k" * 39)
         app.load_settings(self.db)
         auth.put(self.db, "sso", "null")
-        auth.add_device(self.db, {}, "password", auth.add_account(self.db, "Sam", PASSWORD))
+        auth.add_device(self.db, {}, "password", auth.first_account(self.db, "Sam", PASSWORD))
         self.db.commit()
         self.folder = os.path.join(self.dir.name, "backups")
 
@@ -820,11 +821,12 @@ class Backups(Base):
         with mock.patch.object(app, "DB", elsewhere):
             app.init()
             with contextlib.closing(app.connect()) as db:
-                auth.add_device(db, {}, "password", auth.add_account(db, "Jo", "the other password"))
+                db.person = auth.first_account(db, "Jo", "the other password")
+                auth.add_device(db, {}, "password", db.person)
                 app.add(db, {"name": "Old", "freq": "day"})
                 db.commit()
                 own = tuple(auth.owner(db))
-                caldav.got[1] = {}
+                caldav.got[1, 1] = {}
                 app.restore(db, saved, lambda: db.execute("BEGIN IMMEDIATE"))
                 self.assertEqual((self.names(), maps.GOOGLE_KEY, caldav.got), (["Dishes"], "k" * 39, {}))
                 self.assertEqual((tuple(auth.owner(db)), db.execute("SELECT count(*) FROM devices").fetchone()[0]), (own, 1))
@@ -847,12 +849,14 @@ class Backups(Base):
         files = [lambda: bad.write_bytes(b"hello"), lambda: bad.write_bytes(b""), lambda: bad.write_bytes(good.read_bytes()[:5000]),
                  lambda: altered("DROP TABLE items"), lambda: altered("DROP TABLE travel"), lambda: altered("UPDATE items SET due = 'x', days = '1'"),
                  lambda: altered(f"PRAGMA user_version = {app.SCHEMA + 1}")]
-        setting = lambda name, value: lambda: altered(f"INSERT OR REPLACE INTO settings VALUES ('{name}', {value})")
+        setting = lambda name, value: lambda: altered(f"INSERT OR REPLACE INTO settings VALUES (0, '{name}', {value})")
         item = lambda change: lambda: altered("UPDATE items SET " + change)
         files += [
                   item("name = x'00ff'"), item("name = ''"), item("id = 9223372036854775807"), item("due = '2020-01-01', days = '', freq = 'week'"), item("done_at = 'x'"),
                   item("done_at = 99999999999999"), item("dismiss = 7"), item("skips = -1"), item("at = '09:00'"), item("later = 'soon'"),
-                  lambda: altered("INSERT INTO travel VALUES ('x', 'y')"), 
+                  lambda: altered("INSERT INTO travel VALUES (1, 'x', 'y')"), lambda: altered("INSERT INTO travel VALUES (2, 'x', 5)"), item("account = 2"), item("shared = 2"),
+                  lambda: altered("DELETE FROM accounts"), lambda: altered("INSERT INTO accounts (name, password) VALUES (' ', '')"),
+                  lambda: altered("INSERT INTO accounts (name, password) VALUES ('sam', '')"), lambda: altered("INSERT INTO accounts (id, name, password) VALUES (-1, 'x', '')"),
                   lambda: altered("CREATE TRIGGER t AFTER INSERT ON items BEGIN DELETE FROM settings; END"), lambda: altered("CREATE TABLE extra (a)"),
                   lambda: altered("DROP TABLE items", "CREATE VIEW items AS WITH RECURSIVE n(id) AS (SELECT 1 UNION ALL SELECT id + 1 FROM n) SELECT id, 'x' name, 'day' freq FROM n"),
                   lambda: altered("ALTER TABLE items ADD COLUMN big TEXT GENERATED ALWAYS AS (hex(zeroblob(9999999))) VIRTUAL")]
@@ -881,13 +885,13 @@ class Backups(Base):
         backup.make(app.DB, good)
         cases = [("backup", '{"every":"day","at":"03:00","keep":0}'), ("backup", "[1]"), ("backup", '{"at":"x"}'), ("vacation", '{"from":"2020-01-01","until":5}'),
                  ("home", b"\xff"), ("clock", "13"), ("zone", "Nowhere"), ("finder", "http://127.0.0.1:1/cgi?reboot=1&"), ("router", "file:///etc"), ("finder", "http://[x"), ("router", "google"),
-                 ("whose", "[]"), ("last_id", "x"), ("hide_all_day", "no"), ("pookie", '{"on":true}'), ("tv", '{"night":"sun"}'), ("artfeeds", '[{"id":1,"url":"file:///x","name":"x"}]'), ("artfeeds", '[{"id":1,"url":"https://x.example"}]'), ("webcals", "{"), ("webcals", "[1]"), ("webcals", '[{"id":"<b>","url":"https://x.example","name":"x"}]'),
+                 ("whose", "[]"), ("last_id", "x"), ("hide_all_day", "no"), ("family", "no"), ("pookie", '{"on":true}'), ("tv", '{"night":"sun"}'), ("artfeeds", '[{"id":1,"url":"file:///x","name":"x"}]'), ("artfeeds", '[{"id":1,"url":"https://x.example"}]'), ("webcals", "{"), ("webcals", "[1]"), ("webcals", '[{"id":"<b>","url":"https://x.example","name":"x"}]'),
                  ("webcals", '[{"id":1,"url":"http:///x","name":"x"}]'), ("webcals", '[{"id":1,"url":"file:///x","name":"x"}]')]
         for name, value in cases:
             bad.unlink(missing_ok=True)
             backup.copy(good, bad)
             with contextlib.closing(sqlite3.connect(bad)) as db, db:
-                db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (name, value))
+                db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?, ?)", (int(name in auth.OWN), name, value))
             self.assertEqual(app.restore(self.db, bad, lambda: app.hold(self.db))["left_out"], [name], value)
             self.assertIsNone(auth.get(self.db, name))
         self.assertEqual((self.names(), maps.GOOGLE_KEY), (["Dishes"], "k" * 39))
@@ -902,7 +906,7 @@ class Backups(Base):
         backup.make(app.DB, saved)
         with contextlib.closing(sqlite3.connect(saved)) as db, db:
             db.execute("ANALYZE")
-        self.assertEqual(app.restore(self.db, saved, lambda: app.hold(self.db)), {"servers": ["caldav.example.org", "maps.no-such-host.invalid", "x.example"], "left_out": []})
+        self.assertEqual(app.restore(self.db, saved, lambda: app.hold(self.db)), {"servers": ["caldav.example.org", "maps.no-such-host.invalid", "x.example"], "left_out": [], "new_people": []})
         with contextlib.closing(sqlite3.connect(saved)) as db:
             db.execute(f"PRAGMA user_version = {app.SCHEMA + 1}")
         with self.assertRaisesRegex(ValueError, "newer version"):  # and not "damaged", or someone may throw it away
@@ -920,7 +924,7 @@ class Backups(Base):
         backup.make(app.DB, saved)
         with contextlib.closing(sqlite3.connect(saved)) as db, db:
             for name in backup.LOCAL + ("PASSWORD", "unknown"):
-                db.execute("INSERT INTO settings VALUES (?, 'planted')", (name,))
+                db.execute("INSERT INTO settings VALUES (?, ?, 'planted')", (int(name in auth.OWN), name))
             db.execute("INSERT INTO devices (key, name, look, via, seen) VALUES ('planted', 'x', 0, 'code', 9999999999)")
         before = [auth.get(self.db, n) for n in backup.LOCAL]
         self.db.execute("INSERT INTO items (id, name, freq) VALUES (900000000000000000, 'x', 'day')")
@@ -1080,8 +1084,8 @@ class Calendar(Base):
             app.load_settings(self.db)
         with mock.patch.object(ics, "window", lambda: (ts(2027, 1, 6) * 1000, ts(2027, 1, 14) * 1000)):
             caldav.refresh()
-        self.assertEqual(caldav.cache["state"], "ok")
-        call, dr, shots, payday = caldav.cache["events"]
+        self.assertEqual(caldav.combined(1)[0], "ok")
+        call, dr, shots, payday = caldav.combined(1)[1]
         self.assertEqual((call["title"], call["end"] - call["start"]), ("Call", 1800_000))
         self.assertEqual(call["start"], int(datetime.fromisoformat("2027-01-06T15:00:00+00:00").timestamp() * 1000))
         self.assertEqual((dr["title"], dr["location"], dr["address"], dr["end"] - dr["start"]),
@@ -1106,21 +1110,23 @@ class Calendar(Base):
 
         self.db.commit()
         app.change_accounts(self.db, {"calendar": "0|/dav/x/two/", "mine": True})
-        self.assertEqual([e["shared"] for e in caldav.cache["events"]], [""] * 4)
+        self.assertEqual([e["shared"] for e in caldav.combined(1)[1]], [""] * 4)
         app.change_accounts(self.db, {"calendar": "0|/dav/x/one/", "mine": False})
-        self.assertEqual([e["shared"] for e in caldav.cache["events"]], ["Cal one"] * 3 + [""])
+        self.assertEqual([e["shared"] for e in caldav.combined(1)[1]], ["Cal one"] * 3 + [""])
         caldav.accounts[0]["url"] = caldav.accounts[0]["home"] = "http://127.0.0.1:1/"  # unreachable: keep what we had
         with contextlib.redirect_stderr(io.StringIO()):
             caldav.refresh()
-        self.assertEqual((caldav.cache["state"], len(caldav.cache["events"])), ("error", 4))
+        self.assertEqual((caldav.combined(1)[0], len(caldav.combined(1)[1])), ("error", 4))
 
     def test_checking_survives_any_error(self):
         self.addCleanup(setattr, app, "check", app.check)
-        caldav.cache.update(state="ok", checked=None)
+        self.account()
+        caldav.cache.update(checked=None, failed=False)
+        self.addCleanup(caldav.cache.update, checked=None, failed=False)
         tries = []
 
         def check():
-            tries.append(caldav.cache["state"])
+            tries.append(caldav.combined(1)[0])
             app.wake.set()  # skip the 5 minute wait
             if len(tries) == 2:  # the loop came round again after the crash
                 raise SystemExit
@@ -1186,10 +1192,10 @@ class Accounts(Base):
 
     def test_finding_calendars_and_working_out_repeats(self):
         app.change_accounts(self.db, self.body)
-        (account,) = app.settings()["accounts"]
+        (account,) = app.settings(self.db)["accounts"]
         self.assertEqual((account["user"], account["ok"], account["skipped"], account["env"]), ("jo@example.com", True, 0, False))
         self.assertEqual(account["calendars"], [{"key": "1|/me/cals/Home/", "name": "Home", "mine": True}])  # no reminders
-        self.assertNotIn("app-pw", json.dumps(app.settings()))
+        self.assertNotIn("app-pw", json.dumps(app.settings(self.db)))
         events = app.calendar(self.db)["events"]  # there at once
         self.assertEqual([e["title"] for e in events], ["Choir"] * (2 if date.today().weekday() == (date.today() - timedelta(70)).weekday() and len(events) == 2 else 1))
         when = datetime.fromtimestamp(events[0]["start"] / 1000, ZoneInfo("Europe/Berlin"))
@@ -1199,7 +1205,7 @@ class Accounts(Base):
         app.init()  # a restart
         self.assertEqual(app.calendar(self.db)["events"][0]["shared"], "Home")
         app.change_accounts(self.db, {"remove": 1})
-        self.assertEqual((app.calendar(self.db)["events"], app.calendar(self.db)["state"], caldav.whose), ([], "off", {}))
+        self.assertEqual((app.calendar(self.db)["events"], app.calendar(self.db)["state"], caldav.whose), ([], "off", {1: {}}))
 
     def test_two_accounts(self):
         self.account([{"title": "Mine", "start": 1, "end": 2, "address": "", "location": "", "shared": "", "all_day": False}])
@@ -1217,7 +1223,7 @@ class Accounts(Base):
             self.assertRaises(ValueError, app.change_accounts, self.db, self.body | bad)
         for bad in ([], {}, {"calendar": "9|/x/", "mine": True}, {"remove": "1"}):
             self.assertRaises(ValueError, app.change_accounts, self.db, bad)
-        self.assertEqual(app.settings()["accounts"], [])
+        self.assertEqual(app.settings(self.db)["accounts"], [])
 
     def test_changes_at_the_same_time(self):
         app.change_accounts(self.db, self.body)
@@ -1226,23 +1232,24 @@ class Accounts(Base):
         def slow(account):
             caldav.fetch = real
             with contextlib.closing(app.connect()) as other:  # meanwhile, someone removes the first one
+                other.person = 1
                 app.change_accounts(other, {"remove": 1})
             return real(account)
 
         self.addCleanup(setattr, caldav, "fetch", real)
         caldav.fetch = slow
         app.change_accounts(self.db, self.body | {"url": self.body["url"].replace("127.0.0.1", "localhost")})
-        self.assertEqual([(a["id"], a["server"]) for a in app.settings()["accounts"]], [(2, "localhost")])  # a new number, and the first stays gone
+        self.assertEqual([(a["id"], a["server"]) for a in app.settings(self.db)["accounts"]], [(2, "localhost")])  # a new number, and the first stays gone
 
     def test_one_odd_event_does_not_hide_the_others(self):
         self.srv.text += "\nBEGIN:VEVENT\nUID:z\nSUMMARY:Odd\nDTSTART;TZID=Nope/Zone:20270101T100000\nEND:VEVENT"
         app.change_accounts(self.db, self.body)
-        (account,) = app.settings()["accounts"]
+        (account,) = app.settings(self.db)["accounts"]
         self.assertEqual((account["ok"], account["skipped"]), (True, 1))
         self.assertIn("Choir", [e["title"] for e in app.calendar(self.db)["events"]])
         self.srv.text = f"<![CDATA[BEGIN:VEVENT\nSUMMARY:Outlook\nX-ALT-DESC:<!DOCTYPE HTML PUBLIC>\nDTSTART:{date.today():%Y%m%d}T235900\nEND:VEVENT]]>"
         caldav.refresh()
-        self.assertEqual((caldav.cache["state"], [e["title"] for e in caldav.cache["events"]]), ("ok", ["Outlook"]))
+        self.assertEqual((caldav.combined(1)[0], [e["title"] for e in caldav.combined(1)[1]]), ("ok", ["Outlook"]))
         for real in ('<!DOCTYPE x [<!ENTITY a "b">]><x>&a;</x>', '<!-- <x> --><!DOCTYPE x><x/>'):
             self.assertRaises(ValueError, caldav.tree, real.encode())
             self.assertRaises(ValueError, caldav.tree, real.encode("utf-16"))
@@ -1417,14 +1424,14 @@ class WebCalendar(Base):
         self.addCleanup(setattr, webcal, "download", webcal.download)
         for bad in ("http://127.0.0.1/a.ics", "http://localhost/a.ics", "http://100.64.0.1:8020/", "http://192.168.1.1/a.ics",
                     "http://[::1]/a.ics", "file:///etc/passwd", "ftp://example.com/a", "a.ics", "https://a b/", "https://example.com:abc/a.ics"):
-            self.assertRaises(ValueError, webcal.new_feed, bad)
+            self.assertRaises(ValueError, webcal.new_feed, bad, 1)
         day = date.today()
         webcal.download = lambda url: f"BEGIN:VCALENDAR\nX-WR-CALNAME:Work\nBEGIN:VEVENT\nUID:a\nSUMMARY:Review\nDTSTART:{day:%Y%m%d}T235900\nEND:VEVENT"
         self.account()
         app.change_calendars(self.db, {"url": " webcal://example.com/private-secret/basic.ics "})
         self.assertEqual(webcal.feeds[0]["url"], "https://example.com/private-secret/basic.ics")
-        self.assertNotIn("secret", json.dumps(app.settings()))
-        self.assertEqual(app.settings()["calendars"], [{"id": 1, "name": "Work", "travel": True, "mine": True, "ok": True, "skipped": 0}])
+        self.assertNotIn("secret", json.dumps(app.settings(self.db)))
+        self.assertEqual(app.settings(self.db)["calendars"], [{"id": 1, "name": "Work", "travel": True, "mine": True, "ok": True, "skipped": 0}])
         self.assertRaises(ValueError, app.change_calendars, self.db, {"url": "https://example.com/private-secret/basic.ics"})
         webcal.refresh()
         self.assertEqual([(e["title"], e["shared"]) for e in app.calendar(self.db)["events"]], [("Review", "")])
@@ -1447,7 +1454,7 @@ class WebCalendar(Base):
         self.assertEqual(len(webcal.feeds), 1)
         app.change_calendars(self.db, {"remove": 1})
         cal = app.calendar(self.db)
-        self.assertEqual((cal["state"], cal["old"], cal["events"], app.settings()["calendars"]), ("ok", False, [], []))
+        self.assertEqual((cal["state"], cal["old"], cal["events"], app.settings(self.db)["calendars"]), ("ok", False, [], []))
         webcal.download = lambda url: "BEGIN:VCALENDAR"
         app.change_calendars(self.db, {"url": "https://example.com/third.ics"})  # must not show what the removed one had
         self.assertEqual(app.calendar(self.db)["events"], [])
@@ -1521,7 +1528,7 @@ class Maps(Base):
     def test_settings_are_tried_before_saving_and_the_key_stays_on_the_server(self):
         self.jam, good = 45, "k" * 39
         app.save_settings(self.db, {"home": " 2 New St ", "google_key": good})
-        self.assertEqual(app.settings(), {"home": "2 New St", "google_key": True, "finder": "", "router": "", "clock": "12", "zone": "", "version": app.VERSION, "calendars": [], "accounts": [], "art_feeds": []})
+        self.assertEqual(app.settings(self.db), {"home": "2 New St", "google_key": True, "finder": "", "router": "", "clock": "12", "zone": "", "version": app.VERSION, "calendars": [], "accounts": [], "art_feeds": []})
         self.assertEqual(app.save_settings(self.db, {"home": "3 New St"}), "2 NEW ST, TOWN")  # shown, so the owner can check it
         self.assertEqual(app.save_settings(self.db, {"home": "3 New St"}), "")  # nothing new to check
         app.save_settings(self.db, {"home": "2 New St"})
@@ -1535,7 +1542,7 @@ class Maps(Base):
         self.assertEqual((maps.HOME, maps.GOOGLE_KEY), ("2 New St", good))
         self.assertEqual(os.stat(app.DB).st_mode & 0o777, 0o600)
         app.save_settings(self.db, {"google_key": ""})
-        self.assertEqual(app.settings(), {"home": "2 New St", "google_key": False, "finder": "", "router": "", "clock": "12", "zone": "", "version": app.VERSION, "calendars": [], "accounts": [], "art_feeds": []})
+        self.assertEqual(app.settings(self.db), {"home": "2 New St", "google_key": False, "finder": "", "router": "", "clock": "12", "zone": "", "version": app.VERSION, "calendars": [], "accounts": [], "art_feeds": []})
 
     def test_traffic_is_checked_only_shortly_before_leaving(self):
         self.addCleanup(setattr, maps, "GOOGLE_KEY", maps.GOOGLE_KEY)
@@ -1682,7 +1689,7 @@ class Maps(Base):
         noon = int(datetime.fromisoformat("2027-01-12T12:00:00+00:00").timestamp())
         for zone, said in (("Asia/Tokyo", "Done at 9:00 pm"), ("America/New_York", "Done at 7:00 am")):
             app.save_settings(self.db, {"zone": zone})
-            self.assertEqual((app.note("day", noon, date(2027, 1, 12)), app.settings()["zone"]), (said, zone))
+            self.assertEqual((app.note("day", noon, date(2027, 1, 12)), app.settings(self.db)["zone"]), (said, zone))
         for bad in ("Nowhere/City", "../../etc/passwd", "", "/etc/localtime"):
             self.assertRaises(ValueError, app.save_settings, self.db, {"zone": bad})
 
@@ -1699,12 +1706,12 @@ class Maps(Base):
         saved = caldav.refresh, webcal.refresh, webcal.new_feed
         self.addCleanup(lambda: (setattr(caldav, "refresh", saved[0]), setattr(webcal, "refresh", saved[1]), setattr(webcal, "new_feed", saved[2])))
         caldav.refresh = webcal.refresh = lambda: None
-        webcal.new_feed = lambda url: {"id": 1, "url": url, "name": "Work"}
+        webcal.new_feed = lambda url, person: {"id": 1, "url": url, "name": "Work"}
         event = {"title": "Client", "start": 1, "end": 2, "all_day": False, "location": "", "address": "12 Main St", "shared": ""}
         self.account()
         app.save_settings(self.db, {"home": "1 Home St"})
         app.change_calendars(self.db, {"url": "x", "travel": False})
-        webcal.got[1] = {"events": [event], "skipped": 0, "ok": True}
+        webcal.got[1, 1] = {"events": [event], "skipped": 0, "ok": True}
         self.asked.clear()
         app.check()
         self.account([event])  # the same meeting on both calendars
@@ -1720,7 +1727,7 @@ class Maps(Base):
         (e,) = app.calendar(self.db)["events"]
         self.assertEqual((e["auto"], e["live"], e["manual"]), (None, None, 25))
         app.init()  # a restart
-        self.assertFalse(app.settings()["calendars"][0]["travel"])
+        self.assertFalse(app.settings(self.db)["calendars"][0]["travel"])
 
     def test_refused_traffic_check_logs_the_reason(self):
         self.addCleanup(setattr, maps, "GOOGLE_KEY", maps.GOOGLE_KEY)
@@ -1878,6 +1885,7 @@ class Alerts(Base):
                 raise urllib.error.HTTPError("", code, "", {}, io.BytesIO()) if code > 1 else OSError()
             if req.host.startswith("ntfy") and "off" in answer:
                 with contextlib.closing(app.connect()) as db, db:  # someone else, at the same time
+                    db.person = 1
                     alerts.set_service(db, "hass", {"off": True}, "")
 
         def check(later):
@@ -2129,7 +2137,7 @@ class SignIn(Base):
                 self.assertEqual(out(method, path, {})[0], 401, (method, path))
         self.assertEqual(out("GET", "/api/items", headers={"Authorization": "Bearer " + "x" * 43})[0], 401)
         self.assertEqual(out("GET", "/api/items?/api/session")[0], 401)
-        self.assertEqual(out("GET", "/api/session")[1], {"role": None, "setup": False, "password": True, "sso": None, "readable": False,
+        self.assertEqual(out("GET", "/api/session")[1], {"role": None, "setup": False, "owner": False, "choose": False, "password": True, "sso": None, "readable": False,
                                                              "api": app.API, "oldest_app": app.OLDEST_APP})
         for file in app.FILES:
             self.assertEqual(out("GET", file)[0], 200)
@@ -2434,7 +2442,7 @@ class SignIn(Base):
         for bad in ({"new": "1234567"}, {"name": ""}, {"name": "x" * 61}, {"others": None}):
             self.assertEqual(owner("POST", "/api/account", change | {"password": PASSWORD} | bad)[0], 400, bad)
         status, access = owner("POST", "/api/account", change | {"password": PASSWORD})
-        self.assertEqual((status, access["account"]), (200, {"name": "Alex", "authenticator": False, "left": 0}))
+        self.assertEqual((status, access["account"]), (200, {"name": "Alex", "password": True, "authenticator": False, "left": 0}))
         self.assertEqual((phone("GET", "/api/items")[0], d("POST", "/api/join", {"code": left})[0]), (200, 403))
         self.assertEqual(d("POST", "/api/login", {"name": "Alex", "password": PASSWORD})[0], 403)
         self.assertEqual(d("POST", "/api/login", {"name": "Sam", "password": "12345678"})[0], 403)
@@ -2479,7 +2487,7 @@ class SignIn(Base):
             now += 60
             self.assertEqual(self.device()("POST", "/api/login", right | {"code": access["spare"][1]})[0], 200)  # a recovery code still works
             self.assertEqual(owner("POST", "/api/authenticator", {"off": True, "password": "wrong"})[0], 403)
-            self.assertEqual(owner("POST", "/api/authenticator", {"off": True, "password": PASSWORD})[1]["account"], {"name": "Sam", "authenticator": False, "left": 0})
+            self.assertEqual(owner("POST", "/api/authenticator", {"off": True, "password": PASSWORD})[1]["account"], {"name": "Sam", "password": True, "authenticator": False, "left": 0})
             self.assertEqual(self.device()("POST", "/api/login", right)[0], 200)
 
     def test_a_board_from_before_accounts(self):
@@ -2829,6 +2837,257 @@ class SignIn(Base):
         srv.about = {}
         self.assertEqual(owner("POST", "/api/sso", {"off": True, "password": PASSWORD})[0], 200)
         self.assertEqual((owner("GET", "/api/access")[1]["sso"], self.device()("GET", "/api/sso/start")[0]), (None, 404))
+
+    def invited(self, owner, name="Robin", password="another long phrase"):
+        """Someone the owner invited, who chose a password. Returns their browser and number."""
+        status, access = owner("POST", "/api/people", {"name": name, "password": PASSWORD})
+        self.assertEqual(status, 200, access)
+        d = self.device()
+        self.assertEqual(d("POST", "/api/join", {"code": access["code"]})[0], 200)
+        self.assertTrue(d("GET", "/api/session")[1]["choose"])
+        self.assertEqual(d("POST", "/api/setup", {"password": password})[0], 200)
+        self.assertFalse(d("GET", "/api/session")[1]["choose"])
+        return d, next(p["id"] for p in access["people"] if p["name"] == name)
+
+    def chores(self, d):
+        return [i["name"] for i in d("GET", "/api/items")[1]]
+
+    def test_everyone_has_their_own(self):
+        owner = self.owner()
+        robin, id = self.invited(owner)
+        day = datetime.now().replace(microsecond=0) + timedelta(hours=1)
+        owner("POST", "/api/items", {"name": "Mine", "freq": "day"})
+        robin("POST", "/api/items", {"name": "Robin's", "freq": "day"})
+        self.assertEqual((self.chores(owner), self.chores(robin)), (["Mine"], ["Robin's"]))
+        mine = owner("GET", "/api/items")[1][0]["id"]
+        self.assertEqual(robin("PATCH", f"/api/items/{mine}", {"done": True})[0], 404)
+        robin("DELETE", f"/api/items/{mine}")
+        self.assertEqual(robin("POST", "/api/items", {"name": "x", "freq": "day", "shared": True})[0], 400)
+        self.assertEqual(self.chores(owner), ["Mine"])
+        with mock.patch.object(webcal, "new_feed", lambda url, person: {"url": url, "name": "Secret"}), mock.patch.object(app, "wake"):
+            robin("POST", "/api/calendars", {"url": "https://example.com/a.ics"})
+            other = owner("POST", "/api/calendars", {"url": "https://example.com/a.ics"})[1]["calendars"][0]["id"]  # the same link is fine for someone else
+        (feed,) = robin("GET", "/api/settings")[1]["calendars"]
+        self.assertNotEqual(feed["id"], other)
+        for gone in ({"remove": feed["id"]}, {"id": feed["id"], "mine": False}):  # not hers to change
+            self.assertEqual([c["mine"] for c in owner("POST", "/api/calendars", gone)[1]["calendars"]], [True])
+        self.assertEqual(len(robin("GET", "/api/settings")[1]["calendars"]), 1)
+        webcal.got[id, feed["id"]] = {"events": [{"start": int(day.timestamp() * 1000), "end": int(day.timestamp() * 1000) + 1, "title": "Doctor", "location": "", "address": "",
+                                                  "shared": "", "all_day": False}], "skipped": 0, "ok": True}
+        robin("POST", "/api/travel", {"title": "Doctor", "minutes": 20})
+        robin("POST", "/api/vacation", {"on": True, "until": None})
+        robin("POST", "/api/all-day", {"hide": True})
+        robin("POST", "/api/pookie", {"on": True, "text": "No", "after": 1})
+        with mock.patch.object(net, "check_line"):
+            robin("POST", "/api/alerts/ntfy", {"server": "https://ntfy.example.com"} | EVERY_ALERT)
+        cal, hers = owner("GET", "/api/calendar")[1], robin("GET", "/api/calendar")[1]
+        self.assertEqual((cal["events"], cal["vacation"]["on"], cal["hide_all_day"], cal["pookie"]["on"], owner("POST", "/api/alerts", {})[1]["ntfy"]), ([], False, False, False, None))
+        self.assertEqual(([e["manual"] for e in hers["events"]], hers["vacation"]["on"], hers["hide_all_day"], hers["pookie"]["text"]), ([20], True, True, "No"))
+        for d in (owner, robin):  # nor on their TVs
+            self.assertEqual(len(self.joined_as(d, True)("GET", "/api/items")[1]), 1)
+
+        # Alerts go to the right person, also when someone else's go wrong.
+        robin("POST", "/api/vacation", {"on": False})
+        found = {}
+        with mock.patch.object(alerts, "check", lambda db, now, find: found.update({db.person: [a[1] for a in find(EVERY_ALERT)]}) or db.person == 1 and 1 / 0), \
+                contextlib.redirect_stderr(io.StringIO()), contextlib.closing(app.connect()) as db:
+            now = datetime.now()
+            with mock.patch.object(app, "listing", lambda db: []), mock.patch.object(app, "datetime", mock.Mock(wraps=datetime, now=lambda: day - timedelta(minutes=20))):
+                for _ in app.each(db):
+                    app.alert(db)
+            self.assertIsNone(db.person)
+        self.assertEqual(found, {1: [], id: ["Doctor"]})
+
+    def joined_as(self, d, look, password="another long phrase", **more):
+        new = self.device()
+        code = d("POST", "/api/code", {"look": look, "password": password} | more)[1]["code"]
+        self.assertEqual(new("POST", "/api/join", {"code": code})[0], 200)
+        return new
+
+    def test_only_the_owner_changes_the_board(self):
+        owner = self.owner()
+        robin, id = self.invited(owner)
+        with self.db:
+            auth.put(self.db, "home", "1 Home St")
+            app.load_settings(self.db)
+        for path in {p for _, p in app.OWNERS} | {"/api/backup", "/api/backup/about", "/api/backup/now", "/api/backup/download"}:
+            self.assertEqual([d("POST", path, {"password": "another long phrase"})[0] for d in (robin, self.joined_as(owner, True))], [403, 403], path)
+        self.assertEqual(robin("GET", "/api/backup/about")[0], 403)
+        self.assertEqual((owner("GET", "/api/settings")[1]["home"], robin("GET", "/api/settings")[1]["home"]), ("1 Home St", ""))
+        access = robin("GET", "/api/access")[1]
+        self.assertEqual((access["people"], access["owner"], len(access["devices"]), access["account"]["name"]), ([], False, 1, "Robin"))
+        hers = access["devices"][0]["id"]
+        owner("DELETE", f"/api/devices/{hers}", {"password": PASSWORD})  # each person's devices are their own
+        self.assertEqual(robin("GET", "/api/items")[0], 200)
+        phone = self.joined_as(robin, False)
+        change = {"name": "Robin", "new": "", "others": True, "password": "another long phrase"}
+        self.assertEqual(robin("POST", "/api/account", change | {"name": " sam"})[0], 400)  # taken
+        self.assertEqual(robin("POST", "/api/account", change)[0], 200)
+        self.assertEqual([d("GET", "/api/items")[0] for d in (owner, robin, phone)], [200, 200, 401])
+
+    def test_inviting_someone(self):
+        owner = self.owner()
+        for bad, status in (({"name": "SAM"}, 400), ({"name": ""}, 400), ({"name": "x", "password": "wrong"}, 403), ({"id": 1}, 400), ({"id": 1, "remove": True}, 400), ({"id": 99}, 400), ([], 400)):
+            self.assertEqual(owner("POST", "/api/people", {"password": PASSWORD} | bad if isinstance(bad, dict) else bad)[0], status, bad)
+        robin, id = self.invited(owner)
+        self.assertEqual(robin("POST", "/api/setup", {"password": "yet another one"})[0], 403)  # only the first one goes without the old one
+        login = lambda name, password: self.device()("POST", "/api/login", {"name": name, "password": password})[0]
+        self.assertEqual([login("robin", "another long phrase"), login("Robin", PASSWORD), login("Sam", "another long phrase"), login("Sam", PASSWORD), login("Nobody", PASSWORD)], [200, 403, 403, 200, 403])
+        robin("POST", "/api/items", {"name": "Hers", "freq": "day"})
+        code = owner("POST", "/api/people", {"id": id, "password": PASSWORD})[1]["code"]  # she forgot it
+        self.assertEqual((robin("GET", "/api/items")[0], login("Robin", "another long phrase"), login("Robin", "00:00")), (401, 403, 403))
+        self.assertEqual((robin("POST", "/api/join", {"code": code})[0], self.chores(robin)), (200, ["Hers"]))
+        self.assertEqual(robin("POST", "/api/code", {"look": False, "password": "x"})[0], 400)  # first a password
+        tv = self.joined_as(robin, True)
+        self.assertEqual(tv("POST", "/api/setup", {"password": "the TV's own one"})[0], 403)
+        self.assertEqual(robin("POST", "/api/setup", {"password": "a third long phrase"})[0], 200)
+        with self.db:
+            self.db.person = id
+            auth.put(self.db, "ntfy", "{}")
+            app.set_travel(self.db, {"title": "x", "minutes": 5})
+        self.assertEqual(owner("POST", "/api/people", {"id": id, "remove": True, "password": PASSWORD})[1]["people"], [])
+        self.assertEqual(([d("GET", "/api/items")[0] for d in (robin, tv, owner)], login("Robin", "a third long phrase")), ([401, 401, 200], 403))
+        for table in ("items", "travel", "settings", "devices", "codes"):
+            self.assertEqual(self.db.execute(f"SELECT count(*) FROM {table} WHERE account = ?", (id,)).fetchone()[0], 0, table)
+        with mock.patch.object(auth, "PEOPLE", 1):
+            self.assertEqual(owner("POST", "/api/people", {"name": "Kim", "password": PASSWORD})[0], 400)
+
+    def test_a_reset_is_for_the_owner_only(self):
+        owner = self.owner()
+        robin, _ = self.invited(owner)
+        owner("POST", "/api/items", {"name": "Mine", "freq": "day"})
+        self.forget()
+        self.assertEqual([d("GET", "/api/items")[0] for d in (owner, robin)], [401, 200])
+        self.assertTrue(self.device()("GET", "/api/session")[1]["setup"])
+        self.assertEqual(self.device()("POST", "/api/setup", {"code": self.code, "name": "robin", "password": PASSWORD})[0], 400)
+        self.assertEqual(self.device()("POST", "/api/login", {"name": "Robin", "password": "another long phrase"})[0], 200)
+        owner = self.owner()
+        self.assertEqual((self.chores(owner), owner("GET", "/api/session")[1]["owner"]), (["Mine"], True))
+
+    def test_the_other_service_knows_who_is_who(self):
+        owner = self.owner()
+        srv = self.service(owner)  # sam is on its list
+        robin, id = self.invited(owner)
+        robin("POST", "/api/items", {"name": "Hers", "freq": "day"})
+        srv.person = {"preferred_username": "robin", "email": "robin@example.com", "groups": []}
+        self.assertEqual(self.come_back(srv)[0], "/?problem=list")
+        say = lambda name, who=id: owner("POST", "/api/people", {"id": who, "sso": name, "password": PASSWORD})[0]
+        for name in ("robin", "Robin@example.com"):
+            self.assertEqual(say(name), 200)
+            where, d = self.come_back(srv)
+            self.assertEqual((where, self.chores(d), d("GET", "/api/session")[1]["owner"]), ("/", ["Hers"], False))
+        srv.person["email_verified"] = False
+        self.assertEqual(self.come_back(srv)[0], "/?problem=list")
+        _, kim = self.invited(owner, "Kim")
+        self.assertEqual((say("ROBIN@example.com", kim), say("x" * 301), say("sam")), (400, 400, 200))
+        srv.person = {}
+        self.assertEqual(self.chores(self.come_back(srv)[1]), ["Hers"])  # the name of a person goes before the list, which is the owner's
+        self.assertEqual(owner("POST", "/api/sso", {"off": True, "password": PASSWORD})[0], 200)
+        self.assertEqual({a["sso"] for a in auth.people(self.db)}, {""})
+
+    def test_a_family(self):
+        owner = self.owner()
+        robin, id = self.invited(owner)
+        self.assertEqual(owner("POST", "/api/family", {"on": True})[1]["family"], True)
+        owner("POST", "/api/items", {"name": "Mine", "freq": "day"})
+        robin("POST", "/api/items", {"name": "Hers", "freq": "day"})
+        robin("POST", "/api/items", {"name": "Bins", "freq": "day", "shared": True})
+        self.assertEqual((self.chores(owner), self.chores(robin)), (["Mine", "Bins"], ["Hers", "Bins"]))
+        bins = next(i for i in owner("GET", "/api/items")[1] if i["shared"])["id"]
+        self.assertEqual(owner("PATCH", f"/api/items/{bins}", {"done": True})[0], 200)
+        self.assertEqual([i["done"] for i in robin("GET", "/api/items")[1]], [False, True])
+        owner("PATCH", f"/api/items/{bins}", {"done": False})
+        tv, alone = self.joined(owner, True), self.joined_as(owner, True, alone=True)
+        self.assertEqual((self.chores(tv), self.chores(alone)), (["Sam: Mine", "Robin: Hers", "Bins"], ["Mine", "Bins"]))
+        self.assertEqual([d["alone"] for d in owner("GET", "/api/access")[1]["devices"]].count(True), 1)
+        owner("POST", "/api/vacation", {"on": True, "until": None})
+        self.assertEqual([(i["name"], i["now"]) for i in tv("GET", "/api/items")[1]], [("Sam: Mine", False), ("Robin: Hers", True), ("Bins", True)])
+        self.assertFalse(tv("GET", "/api/calendar")[1]["vacation"]["on"])  # someone is home
+        owner("POST", "/api/family", {"on": False})
+        self.assertEqual([self.chores(d) for d in (owner, robin, tv, alone)], [["Mine"], ["Hers", "Bins"], ["Mine"], ["Mine"]])
+        self.assertFalse(any(i["shared"] for i in robin("GET", "/api/items")[1]))
+        owner("POST", "/api/family", {"on": True})
+        owner("PATCH", f"/api/items/{bins}", {"shared": False})  # now it is Sam's
+        self.assertEqual((self.chores(owner), self.chores(robin)), (["Mine", "Bins"], ["Hers"]))
+        robin("POST", "/api/items", {"name": "Plants", "freq": "day", "shared": True})
+        owner("POST", "/api/people", {"id": id, "remove": True, "password": PASSWORD})
+        self.assertEqual(self.chores(owner), ["Mine", "Bins", "Plants"])  # what is for everyone stays
+        self.assertEqual(self.chores(tv), ["Mine", "Bins", "Plants"])  # no names with only one person
+
+    def test_a_familys_calendars_on_the_tv(self):
+        owner = self.owner()
+        _, robin = self.invited(owner)
+        _, kim = self.invited(owner, "Kim")
+        event = lambda title, shared="", hour=1: {"start": 4_000_000_000_000 + hour, "end": 4_000_000_000_000 + hour, "title": title, "location": "", "address": "", "shared": shared, "all_day": False}
+        some = {1: [event("Dentist"), event("Swimming", "Robin's", 2), event("School", "School", 4)], robin: [event("Swimming", hour=2), event("Party", hour=3), event("Dinner", hour=5), event("School", "School", 4)],
+                kim: [event("Party", hour=3), event("Dinner", hour=5)]}
+        some[1].append(event("Dinner", hour=5))
+        with self.db:
+            for person, events in some.items():
+                self.db.person = person
+                auth.put(self.db, "webcals", '[{"id":1,"url":"https://x.example","name":"x"}]')
+                webcal.got[person, 1] = {"events": events, "skipped": 0, "ok": person != kim}
+            self.db.person = kim
+            app.set_travel(self.db, {"title": "Party", "minutes": 30})
+            app.load_settings(self.db)
+        found = {"events": [e for e in app.everything(1)]}
+        self.assertEqual(len(found["events"]), 4)
+        with mock.patch.object(app, "everything", lambda person: [e | {"drives": True} for e in some[person]]):
+            cal = app.all_calendars(self.db)
+        self.assertEqual([(e["title"], e["shared"], e["manual"]) for e in cal["events"]],
+                         [("Sam: Dentist", "", None), ("Robin: Swimming", "", None), ("Robin and Kim: Party", "", 30), ("School", "School", None), ("Dinner", "", None)])
+        self.assertEqual((cal["state"], cal["old"], self.db.person), ("error", True, kim))
+
+    def test_backups_know_whose_is_whose(self):
+        owner = self.owner()
+        robin, id = self.invited(owner)
+        owner("POST", "/api/items", {"name": "Mine", "freq": "day"})
+        robin("POST", "/api/items", {"name": "Hers", "freq": "day"})
+        robin("POST", "/api/travel", {"title": "Doctor", "minutes": 20})
+        with self.db:
+            for table in ("accounts", "devices"):
+                self.assertGreater(self.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 1)
+            self.db.person = id
+            auth.put(self.db, "webcals", '[{"id":7,"url":"https://x.example","name":"x"}]')
+            auth.put(self.db, "last_id", "7")
+        saved = Path(self.dir.name, "saved.db")
+        backup.make(app.DB, saved)
+        for secret in [a["password"] for a in auth.people(self.db)]:
+            self.assertNotIn(secret.encode(), saved.read_bytes())
+        kim, _ = self.invited(owner, "Kim")
+        for d, name in ((owner, "New"), (robin, "New too"), (kim, "Later")):
+            d("POST", "/api/items", {"name": name, "freq": "day"})
+        self.assertEqual(app.restore(self.db, saved, lambda: app.hold(self.db))["new_people"], [])
+        self.assertEqual([self.chores(d) for d in (owner, robin, kim)], [["Mine"], ["Hers"], ["Later"]])  # who came after the backup keeps theirs
+        self.assertEqual([len(d("GET", "/api/settings")[1]["calendars"]) for d in (owner, robin, kim)], [0, 1, 0])
+        self.assertEqual(len({i for d in (owner, robin, kim) for i in [d("GET", "/api/items")[1][0]["id"]]}), 3)
+        # On another computer, where Robin is the owner and Sam isn't known yet.
+        elsewhere = os.path.join(self.dir.name, "other", "t.db")
+        os.mkdir(os.path.dirname(elsewhere))
+        with mock.patch.object(app, "DB", elsewhere):
+            app.init()
+            with contextlib.closing(app.connect()) as db:
+                db.person = auth.first_account(db, "robin", PASSWORD)
+                db.commit()
+                self.assertEqual(app.restore(db, saved, lambda: app.hold(db))["new_people"], ["Sam"])
+                self.assertEqual([(a["name"], bool(a["password"]), [i["name"] for i in app.listing(db)], db.execute("SELECT count(*) FROM travel WHERE account = ?", (db.person,)).fetchone()[0])
+                                  for a in app.each(db)], [("robin", True, ["Hers"], 1), ("Sam", False, ["Mine"], 0)])
+        app.load_settings(self.db)
+
+    def test_a_board_from_before_there_were_several_people(self):
+        owner = self.owner()
+        owner("POST", "/api/items", {"name": "Mine", "freq": "day"})
+        with self.db:
+            for statement in ("ALTER TABLE items DROP COLUMN account", "ALTER TABLE items DROP COLUMN shared", "ALTER TABLE devices DROP COLUMN alone", "ALTER TABLE codes DROP COLUMN alone",
+                              "ALTER TABLE accounts DROP COLUMN sso", "DROP TABLE travel", "DROP TABLE settings", "CREATE TABLE travel (title TEXT PRIMARY KEY, minutes INTEGER NOT NULL)",
+                              "CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)", "INSERT INTO travel VALUES ('Doctor', 20)", "INSERT INTO settings VALUES ('clock', '24')",
+                              """INSERT INTO settings VALUES ('vacation', '{"from": "2027-01-01", "until": null}')""", "PRAGMA user_version = 4"):
+                self.db.execute(statement)
+        app.init()
+        first = auth.owner(self.db)["id"]
+        self.assertEqual((self.chores(owner), app.CLOCK, owner("GET", "/api/calendar")[1]["vacation"]["on"]), (["Mine"], "24", True))
+        self.assertEqual([tuple(r) for r in self.db.execute("SELECT * FROM travel")], [(first, "Doctor", 20)])
+        self.assertEqual(self.device()("POST", "/api/login", {"name": "Sam", "password": PASSWORD})[0], 200)
 
 
 if __name__ == "__main__":

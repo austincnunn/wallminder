@@ -23,8 +23,8 @@ class Fake(BaseHTTPRequestHandler):
             if q.get("user"):
                 c = secrets.token_hex(8); codes[c] = q
                 return self.out("", status=302, Location=q["redirect_uri"]+"?"+urlencode({"code": c, "state": q["state"]}))
-            links = "".join(f'<p><a style="font-size:24px" href="/auth?{html.escape(p.query)}&user={u}">Continue as {u}</a></p>' for u in ("sam", "stranger"))
-            return self.out(f"<title>Pretend service</title><body style='font-family:system-ui;padding:40px'><h1>Pretend sign-in service</h1><p>For testing. Sam is on the board's list, the stranger isn't.</p>{links}", "text/html")
+            links = "".join(f'<p><a style="font-size:24px" href="/auth?{html.escape(p.query)}&user={u}">Continue as {u}</a></p>' for u in ("sam", "robin", "stranger"))
+            return self.out(f"<title>Pretend service</title><body style='font-family:system-ui;padding:40px'><h1>Pretend sign-in service</h1><p>For testing. Sam is on the board's list, the others are not. Under People, you can say who robin is.</p>{links}", "text/html")
         if p.path != "/userinfo": return self.send_error(404)
         u = self.headers["Authorization"].split()[1]; self.out({"sub": u, "preferred_username": u, "groups": []})
     def do_POST(self):
@@ -55,13 +55,14 @@ threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", sport + 1), Cal).serve
 threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", sport), Fake).serve_forever, daemon=True).start()
 app.init()
 with app.connect() as d:
+    d.person = auth.owner(d)["id"]
     if not d.execute("select 1 from items").fetchone():
         for n, f in (("Dishes","day"),("Walk the dog","day"),("Laundry","week"),("Filter","month"),("Call the bank","once")): app.add(d, {"name": n, "freq": f})
     keep, auth.verify_password, auth.confirm = (auth.verify_password, auth.confirm), lambda *a: None, lambda *a: None
     auth.set_sso(d, {"name": "Pretend service", "address": URL, "client": "wall", "secret": "made-up", "board": f"http://127.0.0.1:{port}", "people": ["sam"], "groups": []}, {"id": 0})
     auth.verify_password, auth.confirm = keep
-    if os.environ.get("READY") and not auth.owner(d):
-        account = auth.add_account(d, "sam", "made-up test phrase")
+    if os.environ.get("READY") and not auth.owner(d)["password"]:
+        account = auth.first_account(d, "sam", "made-up test phrase")
         print("Name: sam. Password: made-up test phrase\nFor curl: -H 'Authorization: Bearer " + auth.add_device(d, {}, "code", account, name="curl") + "'", flush=True)
     print(auth.start(d) or "This board is set up", flush=True)
 threading.Thread(target=app.keep_fresh, daemon=True).start()
