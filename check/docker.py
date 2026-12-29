@@ -37,6 +37,8 @@ for _ in range(45):
     if h != "starting": break
     time.sleep(1)
 say("health", h)
+# A few MB, since only a larger board needs a place for temporary files while it is backed up.
+sh(*C, "exec", "-T", "board", "python", "-c", "import app; d=app.connect(); d.executemany('INSERT INTO travel VALUES (1, ?, 5)', ((str(i) + 'x' * 900,) for i in range(4000))); d.commit()")
 s, about = ask("POST", "/api/backup/now", {}); say("backup", (s, about.get("folder"), len(about.get("files", []))))
 saved = ask("POST", "/api/backup/download", {"copy": None, "password": "made-up test phrase"})[1]; open(os.path.join(folder, "saved.db"), "wb").write(saved)
 # a board from before versions and accounts, then this image

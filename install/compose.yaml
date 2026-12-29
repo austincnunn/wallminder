@@ -6,6 +6,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     read_only: true
+    tmpfs: [/tmp]  # without it, a larger board can't be backed up
     ports: ["8020:8020"]
     volumes:
       - board-data:/app/data

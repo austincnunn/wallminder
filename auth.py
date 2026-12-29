@@ -845,16 +845,20 @@ def guest(claims, s, others=()):
     name, raw_mail, groups = claims.get("preferred_username"), claims.get("email"), claims.get("groups")
     mail = raw_mail if claims.get("email_verified") is True and isinstance(raw_mail, str) and raw_mail.isascii() else None
     groups = groups if isinstance(groups, list) else []
+    named = isinstance(name, str) and "@" not in name
+    mailed = lambda names: bool(mail and mail.lower() in [n.lower() for n in names])
+    # Capitals don't matter in a person's name, but only between plain ASCII ones, since "\u017fam" also folds to "sam". Turning away folds everything.
+    theirs = lambda sso: named and (name == sso or name.isascii() and sso.isascii() and name.lower() == sso.lower()) or mailed([sso])
+    listed = named and name in s["people"] or mailed(s["people"])  # as written, since this list opens the owner's account
     same = lambda text, names: bool(text and text.casefold() in [n.casefold() for n in names if n])
-    is_in = lambda names: isinstance(name, str) and "@" not in name and same(name, names) or bool(mail and mail.lower() in [n.lower() for n in names])
-    found = next((a["id"] for a in others if a["sso"] and is_in([a["sso"]])), None)
+    found = next((a["id"] for a in others if a["sso"] and theirs(a["sso"])), None)
     if not found:
         seen = [v for v in (name, raw_mail) if isinstance(v, str)]
         if any(same(v, [a["sso"]]) for a in others if a["sso"] for v in seen):
             raise Refused(403, "not on the list")
-        if not is_in(s["people"]) and any(same(v, [a["name"]]) for a in others if "name" in a.keys() and a["name"] for v in seen):
+        if not listed and any(same(v, [a["name"]]) for a in others if "name" in a.keys() and a["name"] for v in seen):
             raise Refused(403, "not on the list")
-    if found or is_in(s["people"]) or any(g in s["groups"] for g in groups if isinstance(g, str)):
+    if found or listed or any(g in s["groups"] for g in groups if isinstance(g, str)):
         return found, name if isinstance(name, str) else mail or claims["sub"]
     raise Refused(403, "not on the list")
 

@@ -2750,7 +2750,8 @@ class SignIn(Base):
         self.assertEqual(access["devices"][0]["name"], "Safari on iPhone, sam")
         self.assertNotIn("s/c:t", json.dumps(access))
         for people, groups, person, ok in (
-                (["jo"], [], {}, False), ([], ["home"], {}, True), ([], ["sam"], {}, False), (["home"], [], {}, False),  # a name is not a group
+                (["jo"], [], {}, False), ([], ["home"], {}, True), (["Sam"], [], {}, False),  # the owner's list is as written
+                (["sam"], [], {"preferred_username": "\u017fam"}, False), ([], ["sam"], {}, False), (["home"], [], {}, False),  # a name is not a group
                 (["Sam@Example.com"], [], {}, True), (["sam@example.com"], [], {"email_verified": False}, False),
                 (["sam@example.com"], [], {"email_verified": "false"}, False),
                 (["jo@example.com"], [], {"preferred_username": "jo@example.com"}, False),  # anyone could pick that user name
@@ -3004,6 +3005,10 @@ class SignIn(Base):
         self.assertEqual(self.come_back(srv)[0], "/?problem=list")
         srv.person = {"preferred_username": "robin@example.com", "email": None, "groups": ["home"]}
         self.assertEqual(self.come_back(srv)[0], "/?problem=list")
+        self.assertEqual(say("Sid"), 200)
+        srv.person = {"preferred_username": "\u017fid", "groups": ["home"]}  # folds to "sid", but is another name
+        self.assertEqual(self.come_back(srv)[0], "/?problem=list")
+        self.assertEqual(say("Robin@example.com"), 200)
         _, kim = self.invited(owner, "Kim")
         srv.person = {"preferred_username": "kim", "email": "kim@example.com", "email_verified": True, "groups": ["home"]}
         self.assertEqual(self.come_back(srv)[0], "/?problem=list")

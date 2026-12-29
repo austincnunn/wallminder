@@ -6,6 +6,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     read_only: true
+    tmpfs: [/tmp]  # without it, a larger board can't be backed up
     environment:
       TZ: ${TZ:-UTC}  # until a time zone is chosen in Settings
     env_file: [{path: .env, required: false}]  # see docs/options.md
