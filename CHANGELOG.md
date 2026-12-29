@@ -2,13 +2,13 @@
 
 Newest first. The number is the one in Settings, under About.
 
-## 1.3.1, not released yet
+## 1.3.1, December 2026
 
 - Restoring a backup asks for the owner's password, for uploaded files and saved copies
 - On a family board, adding a TV that shows everyone asks for your password, and the owner can see and remove every such TV under Devices and sign-in
 - Signing in with another service matches members' names without regard to capital letters, and refuses a member whose email isn't verified instead of signing them in as the owner
 - Restoring a backup keeps the limit of 20 people, and `reset-password` updates map servers in the running board right away
-- The Docker container runs with a read-only file system
+- The new `compose.yaml` runs the Docker container with a read-only file system
 
 ## 1.3.0, December 2026
 
