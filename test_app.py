@@ -2988,7 +2988,7 @@ class SignIn(Base):
     def test_a_family(self):
         owner = self.owner()
         robin, id = self.invited(owner)
-        self.assertEqual(owner("POST", "/api/family", {"on": True})[1]["family"], True)
+        self.assertEqual(owner("POST", "/api/family", {"on": True, "password": PASSWORD})[1]["family"], True)
         owner("POST", "/api/items", {"name": "Mine", "freq": "day"})
         robin("POST", "/api/items", {"name": "Hers", "freq": "day"})
         robin("POST", "/api/items", {"name": "Bins", "freq": "day", "shared": True})
@@ -3006,13 +3006,32 @@ class SignIn(Base):
         owner("POST", "/api/family", {"on": False})
         self.assertEqual([self.chores(d) for d in (owner, robin, tv, alone)], [["Mine"], ["Hers", "Bins"], ["Mine"], ["Mine"]])
         self.assertFalse(any(i["shared"] for i in robin("GET", "/api/items")[1]))
-        owner("POST", "/api/family", {"on": True})
-        owner("PATCH", f"/api/items/{bins}", {"shared": False})  # now it is Sam's
-        self.assertEqual((self.chores(owner), self.chores(robin)), (["Mine", "Bins"], ["Hers"]))
+        owner("POST", "/api/family", {"on": True, "password": PASSWORD})
+        owner("PATCH", f"/api/items/{bins}", {"shared": False})  # Robin added it, so nobody can take it away
+        self.assertEqual((self.chores(owner), self.chores(robin)), (["Mine"], ["Hers", "Bins"]))
+        robin("PATCH", f"/api/items/{bins}", {"shared": True})
         robin("POST", "/api/items", {"name": "Plants", "freq": "day", "shared": True})
         owner("POST", "/api/people", {"id": id, "remove": True, "password": PASSWORD})
         self.assertEqual(self.chores(owner), ["Mine", "Bins", "Plants"])  # what is for everyone stays
         self.assertEqual(self.chores(tv), ["Mine", "Bins", "Plants"])  # no names with only one person
+
+    def test_one_person_cant_hold_up_the_others(self):
+        owner = self.owner()
+        robin, id = self.invited(owner)
+        self.assertEqual([owner("POST", "/api/family", {"on": True} | more)[0] for more in ({}, {"password": "wrong"})], [400, 403])  # an unlocked phone isn't enough
+
+        def rename():
+            with contextlib.closing(app.connect()) as db, db:
+                db.execute("UPDATE accounts SET name = 'Rob' WHERE id = ?", (id,))
+
+        with self.held("stretch", [rename]):  # they keep changing their sign-in
+            self.assertEqual(owner("POST", "/api/family", {"on": True, "password": PASSWORD})[0], 200)
+        with mock.patch.object(auth, "PEOPLE", 10_000):  # room for two each
+            for title in "abc":
+                robin("POST", "/api/travel", {"title": title, "minutes": 5})
+            self.assertEqual([robin("POST", "/api/items", {"name": "x", "freq": "day"})[0] for _ in range(3)], [200, 200, 400])
+            self.assertEqual(owner("POST", "/api/items", {"name": "x", "freq": "day"})[0], 200)
+        self.assertEqual([r["title"] for r in self.db.execute("SELECT title FROM travel ORDER BY title")], ["b", "c"])
 
     def test_a_familys_calendars_on_the_tv(self):
         owner = self.owner()

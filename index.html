@@ -382,13 +382,13 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
   <section data-tab="people"><h3>People</h3>
   <p>Everyone here has their own chores, calendars, alerts and devices, and nobody else sees them on the board, unless it is for a family. You run the board, so you alone can open its backups, and those hold what everyone has.</p>
   <ul id="people"></ul>
-  <label for="ppass">Your password, to invite, change or remove someone</label><input id="ppass" type="password" autocomplete="current-password" maxlength="1000">
+  <label for="ppass">Your password, for any change here</label><input id="ppass" type="password" autocomplete="current-password" maxlength="1000">
   <label for="pname">Name of someone new</label><input id="pname" maxlength="60" autocomplete="off">
   <div class="acts"><button class="btn main" type="button" id="padd">Invite</button></div>
   <div id="pcode"></div>
   <p id="pmsg" role="status"></p>
   <div class="fold"><label class="gone"><input type="checkbox" id="family"> This board is for a family</label>
-  <p>Then a chore can be for everyone, and a TV can show what everyone has to do, with their names. That includes their events. Without this, nothing is shared, and a TV shows only what belongs to whoever added it.</p></div></section>
+  <p>Then a chore can be for everyone, and a TV can show what everyone has to do, with their names. That includes their events. Anyone here can add such a TV. Without this, nothing is shared, and a TV shows only what belongs to whoever added it.</p></div></section>
   <section data-tab="backups"><h3>Backups</h3><p id="bsays" role="status"></p>
     <label for="bevery">Back up by itself</label><select id="bevery"><option value="day">Every day</option><option value="week">Every Sunday</option><option value="off">Off</option></select>
     <div id="bplan"><label for="bat">At</label><input type="time" id="bat"><label for="bkeep">Copies to keep</label><input type="number" id="bkeep" min="1" max="365"></div>
@@ -1054,7 +1054,7 @@ $('people').onclick=async e=>{
     if(name!==null)person({id:p.id,sso:name},'Saved');
   }
 };
-$('family').onchange=async e=>{if(await change('/api/family',{on:e.target.checked},'Saved'))poll();else e.target.checked=!e.target.checked};
+$('family').onchange=async e=>{if(await change('/api/family',{on:e.target.checked,password:$('ppass').value},'Saved'))poll();else e.target.checked=!e.target.checked};
 $('msave').onclick=async()=>{
   if($('mpassbox').hidden){ // someone who only came in through the other service chooses their first password
     const s=await ask('/api/setup',{password:$('mnew').value});

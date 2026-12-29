@@ -290,14 +290,16 @@ def guess(way, address):
 
 # Checking a password or asking another service takes a moment, in which someone may have been thrown out.
 
-def ways(db):
-    return [[(a["id"], a["name"], a["password"], a["totp"], a["sso"]) for a in people(db)], get(db, "password_off"), get(db, "sso")]
+def ways(db, account=None):
+    """How someone can sign in, to notice a change. Only their own account counts, or someone else who keeps changing theirs could hold up the owner."""
+    a = person(db, account)
+    return [account, a and (a["name"], a["password"], a["totp"]), get(db, "password_off"), get(db, "sso")]
 
 
 def unchanged(db, before):
     """Holds the database from here on, and refuses if the ways to sign in changed since."""
     db.execute("BEGIN IMMEDIATE")
-    if ways(db) != before:
+    if ways(db, before[0]) != before:
         raise Refused(403, "Sign-in was just changed. Try again.")
 
 
@@ -312,7 +314,7 @@ def verify_password(db, body, me):
     """Checks the current password before any slow step, and returns the sign-in state as it was."""
     if not isinstance(body, dict) or not body.get("password"):
         raise ValueError("Enter your current password too")
-    before, account = ways(db), person(db, me["account"])
+    before, account = ways(db, me["account"]), person(db, me["account"])
     if not account["password"]:
         raise ValueError("First choose a password, under Your account")
     password = word(body, "password")
@@ -325,7 +327,7 @@ def verify_password(db, body, me):
 def confirm(db, me, before):
     """Holds the database from here on, and refuses if this device or sign-in changed since."""
     still(db, me)
-    if ways(db) != before:
+    if ways(db, before[0]) != before:
         raise Refused(403, "Sign-in was just changed. Try again.")
 
 
@@ -464,10 +466,11 @@ def choose_again(db, body, me):
 
 def login(db, body, address):
     """The number of the account, or None if only the code from its authenticator app is missing."""
-    name, password, before, first = account_name(body), word(body, "password"), ways(db), owner(db)
+    name, password, first = account_name(body), word(body, "password"), owner(db)
     if not any(a["password"] for a in people(db)):
         raise Refused(403, "This board isn't set up yet")
     account = named(db, name) or (None if first["name"] else first)  # who has no name yet chooses it now
+    before = ways(db, account and account["id"])
     if get(db, "password_off"):
         raise Refused(403, "Password sign-in is turned off")
     with guess("password", address):
@@ -781,7 +784,7 @@ def sso_finish(db, query, headers, address):
 
 def come_back(db, query, headers, address):
     before = ways(db)
-    s = json.loads(before[2] or "null")
+    s = json.loads(before[-1] or "null")
     cookie = re.search(rf"(?:^|;\s*){FLOW}=([\w-]+)", headers.get("Cookie", ""), re.ASCII)
     if not s or not cookie:
         raise ValueError("no sign-in was started here")
@@ -805,8 +808,8 @@ def come_back(db, query, headers, address):
         if more.get("sub") != claims["sub"]:
             raise ValueError("the answers are about different people")
         claims |= more
-    account, name = guest(claims, s, [a for a in people(db) if a["sso"]])
     unchanged(db, before)
+    account, name = guest(claims, s, [a for a in people(db) if a["sso"]])
     return account or owner(db)["id"], name
 
 

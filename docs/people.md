@@ -10,6 +10,8 @@ The person who sets up the board is the owner. Only the owner can do these thing
 - Make, download and restore backups
 - Connect a sign-in service such as Authelia
 
+The board uses the home address and the map services of the owner for the appointments of all people. If you have a Google Maps key, their appointments also use it.
+
 > **Note:** The owner can read the data of all people in a backup. A person who can use the board's computer can also read it. Tell this to the people that you invite.
 
 ## Invite a person
@@ -19,6 +21,8 @@ The person who sets up the board is the owner. Only the owner can do these thing
 3. Click "Invite". The board shows a code.
 4. On the device of the new person, scan the QR code. As an alternative, open the board on that device and enter the code.
 5. Let the new person choose a password.
+
+> **Note:** The phone and TV apps do not ask for a password. A person without a password needs a new code from you to sign in again. Thus, use the browser first. Then, in the browser, [add the phone](devices.md).
 
 **Result:** The device shows an empty board. The new person can add chores and [connect a calendar](calendar.md).
 
@@ -54,12 +58,13 @@ If the owner lost the password, see [Sign in without the password](account.md#si
 Usually, the people on a board share nothing. A family board can share chores and a wall TV. Only the owner can change this.
 
 1. Open Settings, then "People".
-2. Select "This board is for a family".
+2. Type your password.
+3. Select "This board is for a family".
 
 **Result:** These items are new:
 
-- When you add or edit a chore, you can select "For everyone". Then all people see it. When one person does it, it is done for all.
-- A wall TV can show the chores and events of all people, with their names.
+- When you add or edit a chore, you can select "For everyone". Then all people see it. When one person does it, it is done for all. If you clear "For everyone", the chore goes back to the person who added it.
+- A wall TV can show the chores and events of all people, with their names. Each person on the board can add such a TV. Tell this to all people first.
 
 If you clear "This board is for a family", each chore for everyone goes back to the person who added it. The TVs show only the data of the person who added them.
 

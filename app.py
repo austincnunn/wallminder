@@ -506,9 +506,11 @@ def set_tv(db, body):
     art_wake.set()
 
 
-def set_family(db, body):
+def set_family(db, body, me):
+    """Turning it on shows on TVs what everyone has, so that takes the password."""
     if not isinstance(body, dict) or not isinstance(body.get("on"), bool):
         raise ValueError("on must be true or false")
+    auth.sure(db, body, me) if body["on"] else auth.still(db, me)
     if body["on"]:
         auth.put(db, "family", "yes")
     else:
@@ -657,10 +659,17 @@ def add(db, body, today=None):
     f, today = fields(body), today or chore_day(datetime.now())
     if "name" not in f or "freq" not in f:
         raise ValueError("Name and frequency are required")
+    room(db, "items")
     days = f.get("days") if f["freq"] == "week" else None
     due = upcoming(days, today).isoformat() if days else not_past(f.get("due"), today) if f["freq"] == "once" else None
     db.execute("INSERT INTO items (name, freq, days, due, dismiss, at, account, shared) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                (f["name"], f["freq"], days, due, bool(days) and f.get("dismiss", False), f.get("at"), db.person, for_all(db, f)))
+
+
+def room(db, table):
+    """Nobody can fill the board so far that its backups can't be restored any more (see check_rows)."""
+    if db.execute(f"SELECT count(*) FROM {table} WHERE account = ?", (db.person,)).fetchone()[0] >= 20_000 // auth.PEOPLE:
+        raise ValueError("That's the most the board can hold for you. Delete something first.")
 
 
 def for_all(db, f):
@@ -712,8 +721,8 @@ def change(db, item_id, body, now=None):
     db.execute("UPDATE items SET name = ?, freq = ?, done_at = ?, prev_done_at = ?, days = ?, due = ?, later = ?, dismiss = ?, at = ?, skips = ? WHERE id = ?",
                (f.get("name", r["name"]), freq, done_at, prev, days, due, later, bool(days) and f.get("dismiss", r["dismiss"]),
                 f.get("at", r["at"]), skips, item_id))
-    if "shared" in f and f["shared"] != bool(r["shared"]):  # one that is no longer for everyone goes to whoever said so
-        db.execute("UPDATE items SET shared = ?, account = ? WHERE id = ?", (for_all(db, f), r["account"] if f["shared"] else db.person, item_id))
+    if "shared" in f and f["shared"] != bool(r["shared"]):  # one that is no longer for everyone goes back to whoever added it
+        db.execute("UPDATE items SET shared = ? WHERE id = ?", (for_all(db, f), item_id))
 
 
 def everything(person):
@@ -1023,6 +1032,9 @@ def set_travel(db, body):
         return
     if type(minutes) is not int or not 0 <= minutes <= 240:
         raise ValueError("Travel time must be 0 to 240 minutes")
+    if not db.execute("SELECT 1 FROM travel WHERE account = ? AND title = ?", (db.person, title)).fetchone():
+        db.execute("DELETE FROM travel WHERE account = ? AND rowid NOT IN (SELECT rowid FROM travel WHERE account = ? ORDER BY rowid DESC LIMIT ?)",
+                   (db.person, db.person, 20_000 // auth.PEOPLE - 1))  # the oldest make room, since nobody can look through them
     db.execute("INSERT OR REPLACE INTO travel (account, title, minutes) VALUES (?, ?, ?)", (db.person, title, minutes))
 
 
@@ -1180,7 +1192,7 @@ class Handler:
         """Devices and ways to sign in."""
         more = {}
         gone = re.fullmatch(r"/api/devices/(\d{1,18})", self.path)
-        if self.path not in ("/api/code", "/api/sso", "/api/password", "/api/account", "/api/authenticator", "/api/people") and not (self.command == "DELETE" and gone):  # these check after a slow step
+        if self.path not in ("/api/code", "/api/sso", "/api/password", "/api/account", "/api/authenticator", "/api/people", "/api/family") and not (self.command == "DELETE" and gone):  # these check after a slow step
             auth.still(db, me)
         if self.command == "DELETE" and gone:
             auth.sure(db, self.body(), me)
@@ -1201,7 +1213,7 @@ class Handler:
             code = auth.change_people(db, self.body(), me)
             more = {"code": code, "minutes": auth.CODE_MINUTES}
         elif self.path == "/api/family":
-            set_family(db, self.body())
+            set_family(db, self.body(), me)
         peer = auth.number(self.peer)
         unnamed = "X-Forwarded-For" in self.headers and not auth.is_proxy(peer)  # the owner's own visit came through it, so it isn't a stranger's
         return auth.access(db, me) | {"proxy": str(peer) if unnamed else None} | more

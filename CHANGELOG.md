@@ -2,7 +2,7 @@
 
 Newest first. The number is the one in Settings, under About.
 
-## 1.3.0, not released yet
+## 1.3.0, December 2026
 
 - Several people can use one board. Each one signs in with their own name, and has their own chores, calendars, travel times, alerts and devices. You invite
   them in Settings, under People. What is on your board now stays yours
