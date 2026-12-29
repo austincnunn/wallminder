@@ -46,9 +46,10 @@ The usual backups are on the board's computer. If that computer breaks, you lose
 
 1. Open Settings, then Backups.
 2. Click "Back up now". You can then go back if you make an error.
-3. Click "Restore a backup".
-4. Click "Restore" adjacent to a copy. For a file that you saved, select the file and click "Restore this file".
-5. When the board asks if you are sure, continue.
+3. Type your password.
+4. Click "Restore a backup".
+5. Click "Restore" adjacent to a copy. For a file that you saved, select the file and click "Restore this file".
+6. When the board asks if you are sure, continue.
 
 **Result:** The board shows "Restored. Calendars show up in a few seconds."
 

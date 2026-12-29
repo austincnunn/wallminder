@@ -5,6 +5,7 @@ services:
     image: ghcr.io/austincnunn/wallminder:1
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
+    read_only: true
     ports: ["8020:8020"]
     volumes:
       - board-data:/app/data

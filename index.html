@@ -339,7 +339,7 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
   <p id="feedmsg" role="status"></p></section>
   <section data-tab="devices"><h3>Devices and sign-in</h3>
   <ul id="devices"></ul>
-  <label for="dpass">Your password, to add a phone or computer, or remove a device</label><input id="dpass" type="password" autocomplete="current-password" maxlength="1000">
+  <label for="dpass" id="dpassl">Your password, to add a phone or computer, or remove a device</label><input id="dpass" type="password" autocomplete="current-password" maxlength="1000">
   <div id="tvwhobox"><label for="tvwho">What a new TV shows</label><select id="tvwho"><option value="">Everyone's chores and events</option><option value="alone">Only mine</option></select></div>
   <div class="acts"><button class="btn" type="button" id="addphone">Add a phone or computer</button><button class="btn" type="button" id="addtv">Add a TV, only to look at</button></div>
   <div id="code"></div>
@@ -393,7 +393,7 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
     <label for="bevery">Back up by itself</label><select id="bevery"><option value="day">Every day</option><option value="week">Every Sunday</option><option value="off">Off</option></select>
     <div id="bplan"><label for="bat">At</label><input type="time" id="bat"><label for="bkeep">Copies to keep</label><input type="number" id="bkeep" min="1" max="365"></div>
     <p id="bwhere"></p>
-    <label for="bpass">Your password, to download a backup</label><input id="bpass" type="password" autocomplete="current-password" maxlength="1000">
+    <label for="bpass">Your password, to download or restore a backup</label><input id="bpass" type="password" autocomplete="current-password" maxlength="1000">
     <div class="acts"><button class="btn" type="button" id="bnow">Back up now</button><button class="btn" type="button" id="bget">Download a backup</button></div>
     <p>A backup holds your calendar passwords and Google key, so keep it private. It leaves out your account, devices and alerts.</p>
     <details class="more"><summary>Restore a backup</summary>
@@ -761,7 +761,7 @@ const backups=inLine(async(asked,url='/api/backup/about',body,said='')=>{
   $('bmsg').textContent=body?'Working on it':'';
   let s;
   if(body instanceof Blob){
-    try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body,signal:AbortSignal.timeout(90000)});s=await r.json();if(r.status===401)door()}
+    try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Password':encodeURIComponent($('bpass').value)},body,signal:AbortSignal.timeout(90000)});s=await r.json();if(r.status===401)door()}
     catch{s={error:"Can't reach the server. Check your connection and try again."}}
   }else s=await ask(url,body);
   if(s.files){
@@ -788,7 +788,7 @@ const saveBackups=()=>{
 saves($('bevery'),saveBackups);saves($('bplan'),saveBackups);
 $('bnow').onclick=async()=>{if(await backups('/api/backup/now',{},'Backed up'))poll();else{const m=$('bmsg').textContent;await backups();$('bmsg').textContent=m}};
 const restore=async(name,body)=>{
-  if(confirm(`Restore ${name}? It replaces the chores and settings of everyone who is in it, and the settings of the board.`)&&await backups('/api/restore',body,'Restored. Calendars show up in a few seconds.')){if(servers.length)$('bmsg').textContent+=` This backup uses these servers, so check that you know them: ${servers.join(', ')}.`;if(leftOut.length)$('bmsg').textContent+=` These settings didn't look right and were left out: ${leftOut.join(', ')}.`;if(newPeople.length)$('bmsg').textContent+=` New on this board: ${newPeople.join(', ')}. To let them in, open People and make them a code.`;settings();call('GET');setTimeout(poll,4000)}
+  if(confirm(`Restore ${name}? It replaces the chores and settings of everyone who is in it, and the settings of the board.`)&&await backups('/api/restore',body,'Restored. Calendars show up in a few seconds.')){$('bpass').value='';if(servers.length)$('bmsg').textContent+=` This backup uses these servers, so check that you know them: ${servers.join(', ')}.`;if(leftOut.length)$('bmsg').textContent+=` These settings didn't look right and were left out: ${leftOut.join(', ')}.`;if(newPeople.length)$('bmsg').textContent+=` New on this board: ${newPeople.join(', ')}. To let them in, open People and make them a code.`;settings();call('GET');setTimeout(poll,4000)}
 };
 const download=async copy=>{
   $('bmsg').textContent='Working on it';
@@ -803,7 +803,7 @@ const download=async copy=>{
   }catch{$('bmsg').textContent="Can't reach the server. Check your connection and try again."}
 };
 $('bget').onclick=()=>download(null);
-$('copies').onclick=e=>{if(e.target.className==='get')download(e.target.value);else if(e.target.tagName==='BUTTON')restore(e.target.value,{copy:e.target.value})};
+$('copies').onclick=e=>{if(e.target.className==='get')download(e.target.value);else if(e.target.tagName==='BUTTON')restore(e.target.value,{copy:e.target.value,password:$('bpass').value})};
 $('brestore').onclick=()=>{const f=$('bfile').files[0];if(f)restore(f.name,f);else $('bmsg').textContent='Choose a file first'};
 
 const own=v=>v.includes('://');
@@ -976,8 +976,8 @@ function showAccess(s,said=''){
   $('amsg').textContent=s.error??said;
   if(s.error||said)$('amsg').scrollIntoView({block:'nearest'});
   if(s.error)return false;
-  $('devices').innerHTML=s.devices.map(d=>`<li><span>${esc(d.name)}<small>${d.this?'This device':`Last seen ${days(d.seen,Date.now())?new Date(d.seen).toLocaleDateString([],{month:'short',day:'numeric'}):'today at '+at(d.seen)}`}${d.look?', only looks'+(s.family?d.alone?', at yours':', at everyone\'s':''):''}</small></span>${d.this?'':`<button type="button" id="d${d.id}" aria-label="Remove ${esc(d.name)}">Remove</button>`}</li>`).join('');
-  $('tvwhobox').hidden=!s.family;showPeople(s);
+  $('devices').innerHTML=s.devices.map(d=>`<li><span>${esc(d.name)}<small>${d.this?'This device':`Last seen ${days(d.seen,Date.now())?new Date(d.seen).toLocaleDateString([],{month:'short',day:'numeric'}):'today at '+at(d.seen)}`}${d.look?', only looks'+(s.family?d.alone?', at yours':', at everyone\'s':''):''}${d.by?', added by '+esc(d.by):''}</small></span>${d.this?'':`<button type="button" id="d${d.id}" aria-label="Remove ${esc(d.name)}">Remove</button>`}</li>`).join('');
+  $('tvwhobox').hidden=!s.family;$('dpassl').textContent=s.family?'Your password, to add a phone, computer or family TV, or remove a device':'Your password, to add a phone or computer, or remove a device';showPeople(s);
   const {name,authenticator:on,left}=s.account;
   $('mpassbox').hidden=!s.account.password;
   $('mname').value=name;$('dpass').value=$('mnew').value=$('mpass').value=$('ssopass').value=$('tpass').value=$('tcode').value=$('tscan').innerHTML=secret='';
@@ -1022,7 +1022,7 @@ function showCode(box,look,s){
     show(host?`http://${host}:${port??(location.port||80)}`:'');
   };
 }
-const inviteHere=look=>async()=>$('amsg').textContent=await invite($('code'),look,look?undefined:$('dpass').value);
+const inviteHere=look=>async()=>$('amsg').textContent=await invite($('code'),look,!look||!$('tvwhobox').hidden&&$('tvwho').value!=='alone'?$('dpass').value:undefined);
 $('addphone').onclick=inviteHere(false);$('addtv').onclick=inviteHere(true);
 $('devices').onclick=async e=>{
   if(e.target.tagName==='BUTTON'&&confirm(`${e.target.getAttribute('aria-label')}? It is signed out right away. Anyone who knows the password can still sign in again, so if it was stolen, change the password too.`))showAccess(await ask('/api/devices/'+e.target.id.slice(1),{password:$('dpass').value},'DELETE'));

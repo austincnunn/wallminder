@@ -28,7 +28,7 @@ from datetime import date, datetime, timedelta
 from email.message import Message
 from functools import lru_cache
 from pathlib import Path
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 from zoneinfo import ZoneInfo
 
 import uvicorn
@@ -77,6 +77,7 @@ OWNERS = {("POST", "/api/settings"), ("POST", "/api/tv"), ("POST", "/api/tv/feed
 
 wake = threading.Event()  # set to refresh the calendar and travel times now
 art_wake = threading.Event()  # set to look for new pictures now
+reset_code = None  # setup_code as last seen, so reset-password in another process reloads settings
 
 
 class Database(sqlite3.Connection):
@@ -167,8 +168,9 @@ def tables(db):
 
 
 def load_settings(db):
-    global CLOCK
+    global CLOCK, reset_code
     saved = dict(db.execute("SELECT name, value FROM settings WHERE account = 0").fetchall())
+    reset_code = saved.get("setup_code")
     own = {name: {r["account"]: json.loads(r["value"]) for r in db.execute("SELECT account, value FROM settings WHERE name = ? AND account != 0 ORDER BY account", (name,))}
            for name in ("webcals", "accounts", "whose")}
     maps.HOME, maps.GOOGLE_KEY = saved.get("home", ""), saved.get("google_key", "")
@@ -802,10 +804,22 @@ def all_calendars(db):
                       "vacation": away[0] if all(v["on"] for v in away) else {"on": False, "until": None}, "tv": on_tv(db, events), "events": events}
 
 
+def reload_if_reset(db):
+    """Reload settings if reset-password ran in another process."""
+    code = auth.get(db, "setup_code")
+    if code and code != reset_code:
+        load_settings(db)
+        maps.live.clear()
+        maps.guesses.clear()
+        maps.failed.clear()
+        auth.forget_friends()
+
+
 def check():
     caldav.refresh()
     webcal.refresh()
     with closing(connect()) as db:
+        reload_if_reset(db)
         soon = sorted((e for a in auth.people(db) for e in everything(a["id"])), key=lambda e: e["start"])
         maps.fill(db, [e["address"] for e in soon if e["drives"] and not e["shared"] and not e["all_day"]])
         maps.check_traffic([e for _ in each(db) for e in calendar(db)["events"]
@@ -1012,7 +1026,7 @@ def restore(db, source, held):
             print("Restore failed:", type(e).__name__, e, file=sys.stderr, flush=True)
             db.rollback()
             load_settings(db)
-            raise ValueError(wrong)
+            raise e if isinstance(e, backup.TooMany) else ValueError(wrong)
     webcal.got.clear()  # what was read for the calendars from before
     caldav.got.clear()
     maps.live.clear()
@@ -1109,6 +1123,7 @@ class Handler:
             self.sent = ValueError("Body is nested too deep")
         try:
             with closing(connect()) as db, db:
+                reload_if_reset(db)
                 me = auth.who(db, self.headers)
                 db.commit()
                 if me and not me["look"]:
@@ -1138,8 +1153,8 @@ class Handler:
         if artfeeds.NAME.fullmatch(name) or name in {p["id"] for p in tv.more()}:
             with suppress(FileNotFoundError):
                 data = (art_folder() / name).read_bytes()
-                if data:
-                    return self.reply(200, data, artfeeds.kind(data))
+                if data and (kind := artfeeds.kind(data)):
+                    return self.reply(200, data, kind)
         self.reply(404, {"error": "Not found"})
 
     def door(self, db, me, path, query):
@@ -1196,7 +1211,8 @@ class Handler:
             auth.still(db, me)
         if self.command == "DELETE" and gone:
             auth.sure(db, self.body(), me)
-            db.execute("DELETE FROM devices WHERE id = ? AND account = ?", (int(gone[1]), me["account"]))
+            shared = int(auth.is_owner(db, me) and auth.family(db))
+            db.execute("DELETE FROM devices WHERE id = ? AND (account = ? OR ? AND look AND NOT alone)", (int(gone[1]), me["account"], shared))
             db.execute("DELETE FROM codes WHERE account = ?", (me["account"],))  # it may have made one to come back with
             auth.forget_friends()
         elif self.path == "/api/code":
@@ -1248,16 +1264,17 @@ class Handler:
             if problem := backup.run(db, DB, by_hand=True):
                 raise ValueError("That didn't work: " + problem)
         elif self.command == "POST" and self.path == "/api/restore":
+            body = {"password": unquote(self.headers.get("X-Password", ""))} if self.sent is None else self.body()
+            before = auth.verify_password(db, body, me)
             with tempfile.NamedTemporaryFile(dir=Path(DB).resolve().parent, prefix=backup.WORK) as file:
                 if self.sent is None:
                     if not self.data:
                         raise ValueError("That file is empty or too large")
                     file.write(self.data)
                 else:
-                    body = self.body()
                     file.write(self.copy_named(body.get("copy") if isinstance(body, dict) else None))
                 file.flush()
-                more = restore(db, file.name, lambda: hold(db, me))
+                more = restore(db, file.name, lambda: auth.confirm(db, me, before))
         elif self.path != "/api/backup/about":
             return self.reply(404, {"error": "Not found"})
         db.commit()
@@ -1470,6 +1487,7 @@ if __name__ == "__main__":
     with closing(connect()) as db, db:
         if words := auth.start(db):
             print(words, flush=True)
+            reset_code = auth.get(db, "setup_code")
     threading.Thread(target=keep_fresh, daemon=True).start()
     threading.Thread(target=keep_backups, daemon=True).start()
     threading.Thread(target=keep_art, daemon=True).start()

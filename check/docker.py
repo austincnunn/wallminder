@@ -2,6 +2,7 @@
 
 Build the image first. check/docker.py <folder with a copy of install/compose.yaml> <port> <a name for this run>"""
 import json, re, subprocess, sys, time, http.client, os
+from urllib.parse import quote
 folder, port, arch = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 C = ["docker-compose", "-p", f"wm-{arch}"]
 def sh(*a, ok=True):
@@ -9,9 +10,9 @@ def sh(*a, ok=True):
     if ok and r.returncode: sys.exit(f"{a}: {r.stdout}{r.stderr}")
     return r.stdout + r.stderr
 jar = {}
-def ask(method, path, body=None, raw=None):
+def ask(method, path, body=None, raw=None, headers={}):
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=60)
-    c.request(method, path, raw if raw is not None else body is not None and json.dumps(body) or None, {"Cookie": "; ".join(f"{k}={v}" for k, v in jar.items()), "Content-Type": "application/octet-stream" if raw is not None else "application/json"})
+    c.request(method, path, raw if raw is not None else body is not None and json.dumps(body) or None, {"Cookie": "; ".join(f"{k}={v}" for k, v in jar.items()), "Content-Type": "application/octet-stream" if raw is not None else "application/json", **headers})
     r = c.getresponse(); data = r.read()
     for l in r.headers.get_all("Set-Cookie", []): k, v = l.split(";")[0].split("=", 1); jar[k] = v
     return r.status, json.loads(data) if data[:1] in b"[{" and data else data
@@ -46,7 +47,7 @@ say("the same password, and a name chosen now", ask("POST", "/api/login", {"name
 say("restart policy", sh("docker", "inspect", "-f", "{{.HostConfig.RestartPolicy.Name}}", f"wm-{arch}-board-1").strip())
 sh(*C, "down", "-v"); jar.clear(); sh(*C, "up", "-d"); ready()
 code = re.search(r"setup code: (\S+)", sh(*C, "logs"))[1]; ask("POST", "/api/setup", {"code": code, "name": "Jo", "password": "another test phrase"})
-say("restored on a new board", (ask("POST", "/api/restore", raw=saved)[0], [i["name"] for i in ask("GET", "/api/items")[1]], ask("GET", "/api/settings")[1]["zone"]))
+say("restored on a new board", (ask("POST", "/api/restore", raw=saved, headers={"X-Password": quote("another test phrase", safe="")})[0], [i["name"] for i in ask("GET", "/api/items")[1]], ask("GET", "/api/settings")[1]["zone"]))
 say("reset command", "setup code" in sh(*C, "exec", "-T", "board", "python", "app.py", "reset-password"))
 say("signed out after it", ask("GET", "/api/items")[0])
 sh(*C, "down", "-v")

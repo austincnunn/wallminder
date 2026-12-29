@@ -526,7 +526,9 @@ def change_people(db, body, me):
         if service and any(a["sso"].casefold() == service.casefold() and a["id"] != id for a in people(db)):
             raise ValueError("Someone else on this board already has that name there")
         db.execute("UPDATE accounts SET sso = ? WHERE id = ?", (service, id))
+        db.execute("DELETE FROM codes")
         db.execute("DELETE FROM devices WHERE via = 'sso' AND id != ?", (me["id"],))  # they may have come in as someone else
+        forget_friends()
         return None
     lock_out(db, id)
     if body.get("remove") is not True:
@@ -638,10 +640,12 @@ def new_code(db, body, me):
     look, alone = body["look"], body.get("alone", False)
     if not isinstance(alone, bool):
         raise ValueError("alone must be true or false")
-    if not look and not is_fresh(me):
+    if not look and not is_fresh(me) or look and not alone and family(db):
         sure(db, body, me)
     else:
         still(db, me)
+        if look and not alone and family(db):
+            raise Refused(403, "Sign-in was just changed. Try again.")
     return make_code(db, me["account"], look, alone)
 
 
@@ -807,10 +811,13 @@ def come_back(db, query, headers, address):
         more = ask(s["userinfo"], headers={"Authorization": f'Bearer {answer["access_token"]}'})
         if more.get("sub") != claims["sub"]:
             raise ValueError("the answers are about different people")
+        if "email" in more and "email_verified" not in more:
+            claims.pop("email_verified", None)
         claims |= more
     unchanged(db, before)
-    account, name = guest(claims, s, [a for a in people(db) if a["sso"]])
-    return account or owner(db)["id"], name
+    first = owner(db)["id"]
+    account, name = guest(claims, s, [a for a in people(db) if a["id"] != first])
+    return account or first, name
 
 
 def check_token(token, s, nonce):
@@ -835,11 +842,18 @@ def check_token(token, s, nonce):
 def guest(claims, s, others=()):
     """Their account and name. The names that the owner gave the `others` go first. Whoever is on the service's own list gets in as the owner, which is None.
     An address counts only when the service has checked it, so a user name that looks like an address doesn't count at all."""
-    name, mail, groups = claims.get("preferred_username"), claims.get("email"), claims.get("groups")
-    mail = mail if claims.get("email_verified") is True and isinstance(mail, str) and mail.isascii() else None
+    name, raw_mail, groups = claims.get("preferred_username"), claims.get("email"), claims.get("groups")
+    mail = raw_mail if claims.get("email_verified") is True and isinstance(raw_mail, str) and raw_mail.isascii() else None
     groups = groups if isinstance(groups, list) else []
-    is_in = lambda names: isinstance(name, str) and "@" not in name and name in names or mail and mail.lower() in [n.lower() for n in names]
-    found = next((a["id"] for a in others if is_in([a["sso"]])), None)
+    same = lambda text, names: bool(text and text.casefold() in [n.casefold() for n in names if n])
+    is_in = lambda names: isinstance(name, str) and "@" not in name and same(name, names) or bool(mail and mail.lower() in [n.lower() for n in names])
+    found = next((a["id"] for a in others if a["sso"] and is_in([a["sso"]])), None)
+    if not found:
+        seen = [v for v in (name, raw_mail) if isinstance(v, str)]
+        if any(same(v, [a["sso"]]) for a in others if a["sso"] for v in seen):
+            raise Refused(403, "not on the list")
+        if not is_in(s["people"]) and any(same(v, [a["name"]]) for a in others if "name" in a.keys() and a["name"] for v in seen):
+            raise Refused(403, "not on the list")
     if found or is_in(s["people"]) or any(g in s["groups"] for g in groups if isinstance(g, str)):
         return found, name if isinstance(name, str) else mail or claims["sub"]
     raise Refused(403, "not on the list")
@@ -859,11 +873,14 @@ def access(db, me):
     first, account = is_owner(db, me), person(db, me["account"])
     s = sso(db) if first else None
     seen = dict(db.execute("SELECT account, max(seen) FROM devices GROUP BY account"))
+    by = {a["id"]: a["name"] for a in people(db)}
+    shared = int(first and family(db))
     return {"account": {"name": account["name"], "password": bool(account["password"]), "authenticator": bool(account["totp"]), "left": len(json.loads(account["spare"]))},
             "family": family(db), "owner": first,
             "people": [{"id": a["id"], "name": a["name"], "ready": bool(a["password"] or a["id"] in seen), "sso": a["sso"], "seen": seen.get(a["id"], 0) * 1000}
                        for a in people(db) if a["id"] != me["account"]] if first else [],
-            "devices": [{"id": r["id"], "name": r["name"], "look": bool(r["look"]), "alone": bool(r["alone"]), "seen": r["seen"] * 1000, "this": r["id"] == me["id"]}
-                        for r in db.execute("SELECT * FROM devices WHERE account = ? ORDER BY seen DESC, id DESC", (me["account"],))],
+            "devices": [{"id": r["id"], "name": r["name"], "look": bool(r["look"]), "alone": bool(r["alone"]), "seen": r["seen"] * 1000, "this": r["id"] == me["id"],
+                         **({"by": by[r["account"]]} if r["account"] != me["account"] else {})}
+                        for r in db.execute("SELECT * FROM devices WHERE account = ? OR ? AND look AND NOT alone ORDER BY seen DESC, id DESC", (me["account"], shared))],
             "sso": s and {k: s[k] for k in ("name", "address", "client", "board", "people", "groups")},  # the secret never leaves the server
             "password": not get(db, "password_off")}

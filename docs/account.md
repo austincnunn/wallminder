@@ -51,6 +51,7 @@ Use this procedure if you lost the password, the name or the recovery codes. You
 3. Open the board. Enter the code, a name and a new password.
 4. Click "Next" or "Skip" until the board shows. Your answers are still there.
 5. Sign in again on your phones and computers. [Give each TV a new code](devices.md#put-the-board-on-a-wall-tv).
+6. If another person accessed your account, open "People" in Settings. Remove any person that you do not know.
 
 ## Stop the access of a person
 

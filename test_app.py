@@ -1402,7 +1402,8 @@ class WebCalendar(Base):
         with mock.patch.object(webcal, "check_public", lambda url: None), self.assertRaises(OSError):  # its name pointed elsewhere a moment ago
             webcal.download(f"http://127.0.0.1:{srv.server_port}/reboot")
         self.assertEqual(srv.asked, [])
-        self.assertEqual([webcal.is_public(a) for a in ("64:ff9b::c0a8:101", "64:ff9b::808:808")], [False, True])
+        self.assertEqual([webcal.is_public(a) for a in ("64:ff9b::c0a8:101", "64:ff9b::808:808", "224.0.0.1", "224.0.0.251", "ff02::1", "ff0e::1", "::127.0.0.1", "::ffff:0:127.0.0.1")],
+                         [False, True, False, False, False, False, False, False])
 
     def test_a_drip_is_given_up(self):
         release = threading.Event()
@@ -2204,6 +2205,10 @@ class SignIn(Base):
         self.assertEqual((art["on"], len(art["pictures"])), (True, 24))
         # The answer isn't JSON, so ask for it by hand.
         self.assertEqual([self.device()("GET", "/api/art/great-wave")[0], tv_set("GET", "/api/art/../board")[0], tv_set("GET", "/api/art/")[0]], [401, 404, 404])
+        bad = "feed-" + "a" * 24
+        app.art_folder().mkdir(exist_ok=True)
+        (app.art_folder() / bad).write_bytes(b"not a picture")
+        self.assertEqual(tv_set("GET", f"/api/art/{bad}")[0], 404)
 
     def test_codes_and_a_tv_that_only_looks(self):
         owner = self.owner()
@@ -2250,6 +2255,7 @@ class SignIn(Base):
                 self.assertEqual(self.upload(d, saved), want)
             read.assert_not_called()  # none of it is even read
         owner("DELETE", "/api/items/1")
+        self.assertEqual((self.upload(owner, saved, None), self.upload(owner, saved, "wrong")), (400, 403))
         self.assertEqual(self.upload(owner, saved), 200)
         self.assertEqual(owner("GET", "/api/items")[1][0]["name"], "Dishes")  # and still signed in
         self.assertEqual(tv("GET", "/api/items")[0], 200)
@@ -2257,15 +2263,22 @@ class SignIn(Base):
         with mock.patch.object(backup, "LARGEST", 100):
             self.assertEqual(self.upload(owner, saved), 400)
         owner("DELETE", "/api/items/1")
-        self.assertEqual(owner("POST", "/api/restore", {"copy": name})[0], 200)
+        self.assertEqual([owner("POST", "/api/restore", {"copy": name} | extra)[0] for extra in ({}, {"password": "wrong"})], [400, 403])
+        self.assertEqual(owner("POST", "/api/restore", {"copy": name, "password": PASSWORD})[0], 200)
         self.assertEqual(len(owner("GET", "/api/items")[1]), 1)
-        for bad in ({"copy": "../t.db"}, {"copy": "wallminder-2020-01-01-000000.db"}, []):
+        for bad in ({"copy": "../t.db", "password": PASSWORD}, {"copy": "wallminder-2020-01-01-000000.db", "password": PASSWORD}, []):
             self.assertEqual(owner("POST", "/api/restore", bad)[0], 400)
+        utf8_pw = "café % 100%"
+        self.assertEqual(owner("POST", "/api/account", {"name": "Sam", "new": utf8_pw, "password": PASSWORD, "others": False})[0], 200)
+        self.assertEqual(self.upload(owner, saved, utf8_pw), 200)
 
-    def upload(self, d, data):
+    def upload(self, d, data, password=PASSWORD):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         self.addCleanup(c.close)
-        c.request("POST", "/api/restore", data, {"Content-Type": "application/octet-stream", "Cookie": "; ".join(f"{k}={v}" for k, v in d.jar.items())})
+        headers = {"Content-Type": "application/octet-stream", "Cookie": "; ".join(f"{k}={v}" for k, v in d.jar.items())}
+        if password is not None:
+            headers["X-Password"] = urllib.parse.quote(password, safe="")
+        c.request("POST", "/api/restore", data, headers)
         r = c.getresponse()
         r.read()
         return r.status
@@ -2693,7 +2706,14 @@ class SignIn(Base):
             auth.put(self.db, "zone", "Europe/Berlin")
             self.db.execute(f"INSERT INTO drives VALUES ({','.join('9' * len(self.db.execute('PRAGMA table_info(drives)').fetchall()))})")
             app.load_settings(self.db)
+            auth.remember_friend("192.0.2.9")
             self.code = auth.reset(self.db)
+            # Simulate reset-password running in another process: in-memory settings and friends are still stale.
+            maps.FINDER = "http://192.168.1.66/theirs"
+            auth.remember_friend("192.0.2.9")
+        with mock.patch.object(caldav, "refresh"), mock.patch.object(webcal, "refresh"), mock.patch.object(maps, "find", side_effect=AssertionError("should not ask old finder")):
+            app.check()
+        self.assertEqual((maps.FINDER, auth.is_friend("192.0.2.9")), ("off", False))
         self.assertEqual((owner("GET", "/api/items")[0], self.device()("POST", "/api/join", {"code": waiting})[0]), (401, 403))
         self.assertEqual(self.device()("GET", "/api/sso/start")[0], 404)  # an intruder may have pointed it at their own service
         again = self.owner()
@@ -2972,13 +2992,21 @@ class SignIn(Base):
         srv.person = {"preferred_username": "robin", "email": "robin@example.com", "groups": []}
         self.assertEqual(self.come_back(srv)[0], "/?problem=list")
         say = lambda name, who=id: owner("POST", "/api/people", {"id": who, "sso": name, "password": PASSWORD})[0]
-        for name in ("robin", "Robin@example.com"):
+        for name in ("robin", "Robin", "Robin@example.com"):
             self.assertEqual(say(name), 200)
             where, d = self.come_back(srv)
-            self.assertEqual((where, self.chores(d), d("GET", "/api/session")[1]["owner"]), ("/", ["Hers"], False))
+            self.assertEqual((where, self.chores(d), d("GET", "/api/session")[1]["owner"]), ("/", ["Hers"], False), name)
         srv.person["email_verified"] = False
         self.assertEqual(self.come_back(srv)[0], "/?problem=list")
+        # With a group on the owner's list, a member still must not land in the owner's account on case mismatch, unchecked email, or matching account name.
+        self.assertEqual(owner("POST", "/api/sso", self.config | {"people": ["sam"], "groups": ["home"]})[0], 200)
+        srv.person = {"preferred_username": "rob", "email": "robin@example.com", "email_verified": False, "groups": ["home"]}
+        self.assertEqual(self.come_back(srv)[0], "/?problem=list")
+        srv.person = {"preferred_username": "robin@example.com", "email": None, "groups": ["home"]}
+        self.assertEqual(self.come_back(srv)[0], "/?problem=list")
         _, kim = self.invited(owner, "Kim")
+        srv.person = {"preferred_username": "kim", "email": "kim@example.com", "email_verified": True, "groups": ["home"]}
+        self.assertEqual(self.come_back(srv)[0], "/?problem=list")
         self.assertEqual((say("ROBIN@example.com", kim), say("x" * 301), say("sam")), (400, 400, 200))
         srv.person = {}
         self.assertEqual(self.chores(self.come_back(srv)[1]), ["Hers"])  # the name of a person goes before the list, which is the owner's
@@ -2997,9 +3025,25 @@ class SignIn(Base):
         self.assertEqual(owner("PATCH", f"/api/items/{bins}", {"done": True})[0], 200)
         self.assertEqual([i["done"] for i in robin("GET", "/api/items")[1]], [False, True])
         owner("PATCH", f"/api/items/{bins}", {"done": False})
-        tv, alone = self.joined(owner, True), self.joined_as(owner, True, alone=True)
+        self.assertEqual([owner("POST", "/api/code", {"look": True} | extra)[0] for extra in ({}, {"password": "wrong"})], [400, 403])
+        self.assertEqual([robin("POST", "/api/code", {"look": True} | extra)[0] for extra in ({}, {"password": "wrong"})], [400, 403])
+        self.assertEqual(robin("POST", "/api/code", {"look": True, "alone": True})[0], 200)  # a personal TV needs no password
+        tv, alone = self.joined_as(owner, True, password=PASSWORD), self.joined_as(owner, True, password=PASSWORD, alone=True)
+        robin_tv, robin_alone = self.joined_as(robin, True), self.joined_as(robin, True, alone=True)
         self.assertEqual((self.chores(tv), self.chores(alone)), (["Sam: Mine", "Robin: Hers", "Bins"], ["Mine", "Bins"]))
-        self.assertEqual([d["alone"] for d in owner("GET", "/api/access")[1]["devices"]].count(True), 1)
+        owner_devices = owner("GET", "/api/access")[1]["devices"]
+        self.assertEqual([d["alone"] for d in owner_devices].count(True), 1)
+        shared_by_robin = [d for d in owner_devices if d.get("by") == "Robin"]
+        self.assertEqual(len(shared_by_robin), 1)  # owner sees Robin's family TV, not her personal TV or phone
+        self.assertFalse(any("by" in d for d in robin("GET", "/api/access")[1]["devices"]))  # members see only their own
+        owner_tv_id = next(d["id"] for d in owner_devices if d["look"] and not d["alone"] and "by" not in d)
+        robin_alone_id = next(d["id"] for d in robin("GET", "/api/access")[1]["devices"] if d["look"] and d["alone"])
+        robin("DELETE", f"/api/devices/{owner_tv_id}", {"password": "another long phrase"})
+        self.assertEqual(tv("GET", "/api/items")[0], 200)  # member can't remove owner's TV
+        owner("DELETE", f"/api/devices/{robin_alone_id}", {"password": PASSWORD})
+        self.assertEqual(robin_alone("GET", "/api/items")[0], 200)  # owner can't remove member's personal TV here
+        self.assertEqual(owner("DELETE", f"/api/devices/{shared_by_robin[0]['id']}", {"password": PASSWORD})[0], 200)
+        self.assertEqual(robin_tv("GET", "/api/items")[0], 401)  # owner can remove member's family TV
         owner("POST", "/api/vacation", {"on": True, "until": None})
         self.assertEqual([(i["name"], i["now"]) for i in tv("GET", "/api/items")[1]], [("Sam: Mine", False), ("Robin: Hers", True), ("Bins", True)])
         self.assertFalse(tv("GET", "/api/calendar")[1]["vacation"]["on"])  # someone is home
@@ -3091,6 +3135,30 @@ class SignIn(Base):
                 self.assertEqual(app.restore(db, saved, lambda: app.hold(db))["new_people"], ["Sam"])
                 self.assertEqual([(a["name"], bool(a["password"]), [i["name"] for i in app.listing(db)], db.execute("SELECT count(*) FROM travel WHERE account = ?", (db.person,)).fetchone()[0])
                                   for a in app.each(db)], [("robin", True, ["Hers"], 1), ("Sam", False, ["Mine"], 0)])
+        # Restoring can't push the board past the 20-person limit, or create a duplicate "Owner" name.
+        with mock.patch.object(auth, "PEOPLE", 2):
+            extra = os.path.join(self.dir.name, "limit", "t.db")
+            os.mkdir(os.path.dirname(extra))
+            with mock.patch.object(app, "DB", extra):
+                app.init()
+                with contextlib.closing(app.connect()) as db:
+                    auth.first_account(db, "Alex", PASSWORD)
+                    db.execute("INSERT INTO accounts (name, password) VALUES ('Pat', '')")
+                    db.commit()
+                    with self.assertRaises(backup.TooMany):
+                        app.restore(db, saved, lambda: app.hold(db))
+                    self.assertEqual([a["name"] for a in auth.people(db)], ["Alex", "Pat"])
+        dup = Path(self.dir.name, "dup.db")
+        dup.write_bytes(saved.read_bytes())
+        with contextlib.closing(sqlite3.connect(dup)) as db, db:
+            db.execute("UPDATE accounts SET name = '' WHERE id = 1")
+            db.execute("INSERT INTO accounts (name, password) VALUES ('Owner', '')")
+        with contextlib.closing(app.connect()) as db:
+            db.execute("DELETE FROM accounts WHERE name = 'Kim'")
+            db.execute("UPDATE accounts SET name = 'Owner' WHERE name = 'Sam'")
+            db.commit()
+            self.assertEqual(app.restore(db, dup, lambda: app.hold(db))["new_people"], ["Owner 2"])
+            self.assertEqual(len({a["name"].casefold() for a in auth.people(db)}), len(auth.people(db)))
         app.load_settings(self.db)
 
     def test_a_board_from_before_there_were_several_people(self):

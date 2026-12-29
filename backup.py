@@ -271,6 +271,10 @@ def read(path, columns):
     return rows
 
 
+class TooMany(ValueError):
+    pass
+
+
 def match(db, people):
     """The account here for each one in a backup, and the names of those who had none. Their names decide, and what was the owner's goes to the owner here."""
     here = {a["name"].casefold(): a["id"] for a in auth.people(db)}
@@ -281,10 +285,15 @@ def match(db, people):
     owner = auth.owner(db)["id"]
     if first not in ids and owner not in ids.values():
         ids[first] = owner
-    for a in people:
-        if a["id"] not in ids:
-            new.append(a["name"] or "Owner")
-            ids[a["id"]] = db.execute("INSERT INTO accounts (name, password) VALUES (?, '')", (new[-1],)).lastrowid
+    extra = [a for a in people if a["id"] not in ids]
+    if len(here) + len(extra) > auth.PEOPLE:
+        raise TooMany(f"This backup would put more than {auth.PEOPLE} people on the board. Remove someone first, then try again.")
+    used = set(here) | {a["name"].casefold() for a in people if a["name"]}
+    for a in extra:
+        name = a["name"] or next(n for n in ("Owner", *(f"Owner {i}" for i in range(2, auth.PEOPLE + 2))) if n.casefold() not in used)
+        used.add(name.casefold())
+        new.append(name)
+        ids[a["id"]] = db.execute("INSERT INTO accounts (name, password) VALUES (?, '')", (name,)).lastrowid
     return ids, new
 
 

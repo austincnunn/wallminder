@@ -31,7 +31,7 @@ def is_public(address):
     ip = ipaddress.ip_address(address)
     if ip in ipaddress.ip_network("64:ff9b::/96"):  # another way to write an older address, which some networks use for all of them
         ip = ipaddress.ip_address(int(ip) & 0xffffffff)
-    return ip.is_global
+    return ip.is_global and not ip.is_multicast and not ip.is_reserved
 
 
 class Checked:

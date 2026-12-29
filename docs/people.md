@@ -72,7 +72,10 @@ If you clear "This board is for a family", each chore for everyone goes back to 
 
 1. Open Settings, then "Devices and sign-in".
 2. In "What a new TV shows", select "Everyone's chores and events" or "Only mine".
-3. [Add the TV](devices.md#put-the-board-on-a-wall-tv).
+3. If you selected "Everyone's chores and events", type your password.
+4. [Add the TV](devices.md#put-the-board-on-a-wall-tv).
+
+The owner sees every TV that shows the data of everyone under "Devices and sign-in", and can remove it.
 
 > **Caution:** A TV that you added before you made the board a family board shows the data of everyone. To change this, remove the TV and add it again.
 

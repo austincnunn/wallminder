@@ -50,9 +50,10 @@ The TV must have a browser that can fill the screen. A TV can show the board, bu
 ![The board on a wall TV, dark and without buttons](tv.png)
 
 1. On a device that is signed in, open Settings, then "Devices and sign-in".
-2. Click "Add a TV, only to look at". On a family board, [select what the TV shows](people.md#select-what-a-wall-tv-shows) first.
-3. On the TV, open the address of the board with `/#tv` at the end. For example, open `http://192.168.1.20:8020/#tv`.
-4. Enter the code.
+2. On a family board, [select what the TV shows](people.md#select-what-a-wall-tv-shows) first. If the TV shows the data of everyone, type your password.
+3. Click "Add a TV, only to look at".
+4. On the TV, open the address of the board with `/#tv` at the end. For example, open `http://192.168.1.20:8020/#tv`.
+5. Enter the code.
 
 **Result:** The TV shows a dark board without buttons.
 
@@ -138,5 +139,7 @@ An RSS feed is a list of the newest posts of a website. Many websites with photo
 3. Click "Remove" adjacent to the device.
 
 **Result:** The device is signed out immediately.
+
+On a family board, the owner also sees and can remove TVs of other people that show the data of everyone.
 
 A person who knows the password can sign in again. If you do not trust that person, [change the password](account.md#change-your-name-or-password) also.
