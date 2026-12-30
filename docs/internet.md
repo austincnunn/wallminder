@@ -20,6 +20,7 @@ The board cannot tell if a password is easy to find. Do these steps first:
 
 1. [Change your password](account.md#change-your-name-or-password) to a passphrase that you do not use for other services.
 2. [Set up an authenticator app](account.md#use-an-authenticator-app).
+3. If there are [other people](people.md) on the board, tell them to do these steps also.
 
 ## With Tailscale Funnel
 

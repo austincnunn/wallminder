@@ -57,6 +57,8 @@ Accounts, devices and alerts do not change. The chores of a person who is not in
 
 The board finds each person by their name. If a person in the backup is not on the board, the board adds them and shows their name. To let them sign in, [make a new code](people.md#help-a-person-who-cannot-sign-in).
 
+A board can have a maximum of 20 people. If the backup adds too many, the board refuses it and changes nothing. Remove a person first, then try again.
+
 ## Move to a different computer
 
 1. On the old computer, [download a backup](#download-a-backup).

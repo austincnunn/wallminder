@@ -32,6 +32,7 @@ If the board shows that it does not know the name, add the name to [HOSTS](optio
 | The code from the authenticator app is not correct. | Make sure that the clocks of the phone and the board's computer are correct. Then use the newest code. |
 | The board shows "Too many tries". | Wait for the time that the board shows. If this occurs again and again on the internet, make sure that [PROXY](internet.md#tell-the-board-its-new-name) is correct. |
 | The code for a phone or a TV does not operate. | A code operates one time, for 10 minutes. Make a new code. |
+| The board refuses a person who signs in with your own service. | [Tell the board](people.md#let-a-person-sign-in-with-your-own-service) the name of that person at the service. |
 
 ## Calendar and travel time
 
@@ -56,7 +57,7 @@ Vacation mode stops the alerts for chores.
 
 ## Backups
 
-If the board shows "The last backup didn't work", open Settings, then Backups. The board shows the cause there. Usually, the disk is full or not connected.
+If the board shows "The last backup didn't work", open Settings, then Backups. The board shows the cause there. Usually, the disk is full or not connected. If `compose.yaml` has the line `read_only: true`, make sure that it also has [the line `tmpfs`](update.md#protect-the-container).
 
 ## If you cannot solve the problem
 

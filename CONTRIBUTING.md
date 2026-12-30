@@ -17,9 +17,9 @@ Wallminder is under the [GNU AGPL, version 3 only](LICENSE), and your change com
 
 Only offer what you wrote yourself, or say where it came from and under which license.
 
-The official iPhone and Apple TV app is separate, and its code isn't public or under this license. It uses the same themes and countdown rules. So if you
+The official apps for iPhone, Apple TV and Android are separate, and their code isn't public or under this license. They use the same themes and countdown rules. So if you
 change `themes.json`, `leave.mjs`, or `PARTS` or `DAY_STARTS` in `app.py`, please add this to your pull request: "Austin Nunn may also use this change in
-the official Wallminder app, under other terms." Other changes don't need it.
+the official Wallminder apps, under other terms." Other changes don't need it.
 
 Running a changed version that others use? Change the "source code" link at the bottom of Settings, in `index.html`, so that it leads to your version.
 

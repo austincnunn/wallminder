@@ -64,7 +64,7 @@ If you're reading this, it worked. Found a bug? Vibes feel off? Open an issue, a
 
 ## Good to know
 
-- Version 1.0 is brand new. [Some parts](CHANGELOG.md) pass the automatic tests, but haven't been tried on real devices yet.
+- Wallminder is brand new. [Some parts](CHANGELOG.md) pass the automatic tests, but haven't been tried on real devices yet.
 - This is a hobby project, with no promised support. Problems and ideas are welcome, but an answer can take a while.
 - It is made for home. You can open it to the internet too, but [put a reverse proxy in front](docs/internet.md) and turn on the authenticator app.
 - It is free software, © 2026 Austin Nunn, under the [GNU AGPL, version 3 only](LICENSE). You may use, change and share it. If you share

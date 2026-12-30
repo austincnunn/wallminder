@@ -2,7 +2,7 @@
 
 Your chores, calendars and settings stay on your computer. The people who make Wallminder get no data. Wallminder does not count visitors, does not send crash reports and does not look for updates.
 
-The board speaks to other services to show your calendar, calculate drives and send alerts. This page lists all of them.
+The board speaks to other services to show your calendar, calculate drives and send alerts. This page lists all of them. On a board with more than one person, it applies to the appointments and alerts of each person.
 
 ## What the board sends
 

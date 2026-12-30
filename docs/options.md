@@ -63,6 +63,7 @@ This section is for people who operate a service such as Authelia, Authentik or 
 
 Read these notes:
 
+- Write each name on these lists exactly as it is in the service. Capital letters are important.
 - All the people on these lists get into the account of the owner. For a person with their own account, see [Let a person sign in with your own service](people.md#let-a-person-sign-in-with-your-own-service).
 - The board does not ask these people for a code from its authenticator app. Set up a second factor in your service.
 - If you remove a person from the list, also remove the phones that the person added with a code.

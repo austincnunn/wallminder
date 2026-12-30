@@ -63,7 +63,7 @@ Usually, the people on a board share nothing. A family board can share chores an
 
 **Result:** These items are new:
 
-- When you add or edit a chore, you can select "For everyone". Then all people see it. When one person does it, it is done for all. If you clear "For everyone", the chore goes back to the person who added it.
+- When you add or edit a chore, you can select "For everyone". Then all people see it. When one person does it, it is done for all. Each person can also change or delete it. If you clear "For everyone", the chore goes back to the person who added it.
 - A wall TV can show the chores and events of all people, with their names. Each person on the board can add such a TV. Tell this to all people first.
 
 If you clear "This board is for a family", each chore for everyone goes back to the person who added it. The TVs show only the data of the person who added them.
@@ -75,7 +75,7 @@ If you clear "This board is for a family", each chore for everyone goes back to 
 3. If you selected "Everyone's chores and events", type your password.
 4. [Add the TV](devices.md#put-the-board-on-a-wall-tv).
 
-The owner sees every TV that shows the data of everyone under "Devices and sign-in", and can remove it.
+The owner sees each TV that shows the data of everyone below "Devices and sign-in", and who added it. The owner can remove it.
 
 > **Caution:** A TV that you added before you made the board a family board shows the data of everyone. To change this, remove the TV and add it again.
 
@@ -88,8 +88,10 @@ First, [connect the service](options.md#sign-in-with-your-own-service).
 1. Open Settings, then "People".
 2. Type your password.
 3. Click the button with the name of your service, adjacent to the name of the person.
-4. Enter the user name or the email address that the person has at the service.
+4. Enter the user name or the email address that the person has at the service. Capital letters are not important.
 
 **Result:** The person can sign in with the service, and gets into their own account. All people who signed in with the service must sign in again.
+
+If you enter an email address, the service must tell the board that it checked the address. If it does not, the board refuses the person. Then enter the user name.
 
 Do not put the person on the lists "People who may sign in" and "Groups that may sign in". These lists are for your own account.

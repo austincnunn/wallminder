@@ -16,8 +16,8 @@ one HTML page. This page is enough to make a small change. People can use it too
   problem. It must be well reviewed, still maintained, and under a license that fits the AGPL, and it needs ready-made files for Intel, AMD and ARM. Pin it
   with its hashes in `requirements.txt`, together with every package it needs, and add them to `CREDITS.md`. Don't rewrite a part that works only because a package exists.
 - Never ask for passwords, keys or tokens in chat, and never write them in a file that git keeps.
-- There is also an iPhone and Apple TV app, whose code isn't public. It has its own copy of `themes.json`, the rules in `leave.mjs` and `tv.mjs`, and `PARTS`
-  and `DAY_STARTS` in `app.py`, and the times of alerts in `alerts.py`. If you change one of those, say so in your pull request, so that the app can follow.
+- There are also apps for iPhone, Apple TV and Android, whose code isn't public. They have their own copies of `themes.json`, the rules in `leave.mjs` and `tv.mjs`, and `PARTS`
+  and `DAY_STARTS` in `app.py`, and the times of alerts in `alerts.py`. If you change one of those, say so in your pull request, so that the apps can follow.
 - If the board contacts a new address, or sends something new, add it to `docs/privacy.md`.
 - If words on the screen change, look for them in `docs/` and `README.md`, and change them there too. The guides quote buttons and messages.
 - The pages in `docs/` are also the wiki. Change them here and [never in the wiki itself](#the-wiki-and-releases). They follow the ideas of ASD-STE100,
@@ -53,7 +53,7 @@ A home address in a test copy sends real questions to the map services. Leave it
 
     check/all.sh
 
-It takes about 35 seconds. You should see one line that ends with `OK` for each of the 9 groups in `test_app.py`, and one with `fail 0`. A
+It takes about a minute. You should see one line that ends with `OK` for each of the 9 groups in `test_app.py`, and one with `fail 0`. A
 missing line is a failure too. If the app's code is next to this folder, there is also a line `apps: ok`. You need Python 3.15 and Node 22 or later. On Debian and Ubuntu, also install `tzdata-legacy`. It runs these at the same time:
 
 - `.venv/bin/python -m unittest`: the server. One class or test: `.venv/bin/python -m unittest test_app.Board`
@@ -132,5 +132,5 @@ Keep these as they are unless the change is about them.
   Android apps follow the same rules as `tv.mjs`, and boards without `tv` in `/api/calendar` only get the moving.
 - Alerts follow the same rules as the countdown, and the iPhone app has a copy of them. They are off until someone turns them on.
 - Before a change to the database's layout, raise `SCHEMA` in `app.py`. The board then saves a copy first, and an older version refuses newer data.
-- When the iPhone and Apple TV app needs something new from the API, raise `API` in `app.py`. When a change stops older apps from working, raise
+- When the apps need something new from the API, raise `API` in `app.py`. When a change stops older apps from working, raise
   `OLDEST_APP`.

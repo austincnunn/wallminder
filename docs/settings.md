@@ -26,6 +26,7 @@ Click "Settings" at the bottom of the board. On a phone, Settings opens as a lis
 | | "Download new pictures" | Gets 233 more pictures from the internet. | All TVs |
 | | "Pictures from RSS feeds" | Adds the pictures of a website. See [Add pictures from RSS feeds](devices.md#add-pictures-from-rss-feeds). | All TVs |
 | Devices and sign-in | The list of devices | Shows where you are signed in. See [Add devices](devices.md). | You |
+| | "What a new TV shows" | Selects the data of all people, or only yours. It shows only on a [family board](people.md#select-what-a-wall-tv-shows). | The next TV |
 | | "Your account" | Changes the name and the password. See [Your account](account.md). | You |
 | | "Authenticator app" | Asks for a code after the password. | You |
 | | "Sign in with Authelia or a similar service" | Lets you use your own sign-in service. See [More options](options.md#sign-in-with-your-own-service). | The board |
@@ -36,6 +37,6 @@ Click "Settings" at the bottom of the board. On a phone, Settings opens as a lis
 | | "Restore a backup" | Replaces the chores and settings with those of a backup. | The board |
 | About | The version | Shows the version of Wallminder. | |
 
-"You" means that the setting changes all your devices, but not those of other people. "The board" means that it changes the devices of all people. Only the owner sees the settings for the board and the TVs.
+"You" means that the setting changes all your devices, but not those of other people. "The board" means that it changes the devices of all people. Only the owner sees the settings for the board and the TVs. But each person can use "Check calendar now".
 
 Some settings are not on the board. You find them in the file `compose.yaml`. See [More options](options.md).
