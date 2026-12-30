@@ -69,6 +69,7 @@ form input{flex:1 1 220px}:is(form select,#due,#edue){flex:0 1 200px}
 form .days input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
 .days label:has(:checked){background:var(--ink);border-color:var(--ink);color:var(--card)}.days label:has(:focus-visible){outline:3px solid var(--sun);outline-offset:2px}
 .gone{order:1;flex:1 1 100%;display:flex;align-items:center;gap:10px;min-height:44px}
+#read{flex:1 1 100%;margin:0;overflow-wrap:anywhere}@media(min-width:720px){#read{order:1}}#read b{font-weight:600}#read button{background:none;border:0;padding:0 4px;min-height:44px;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 form .gone input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--ink)}dialog .gone{order:0}
 .until{display:flex;align-items:center;gap:10px}form .until input{flex:none;width:170px}
 #msg{margin:12px 0 0;font-weight:600}#msg:empty{display:none}
@@ -185,6 +186,7 @@ try{document.documentElement.dataset.font=location.hash.match(/^#tv=.*,(.*)/)?.[
   </div>
   <form id="add">
     <input id="new" aria-label="Add something" placeholder="Add it before you forget it" maxlength="200" autocomplete="off" required>
+    <p id="read" role="status" hidden>Saves as "<b></b>". <span></span> <button type="button">Keep what I typed</button></p>
     <select id="rep" aria-label="How often"></select>
     <input type="date" id="due" aria-label="Which day" hidden>
     <select id="at" aria-label="Part of the day"></select>
@@ -653,8 +655,35 @@ $('lists').onclick=e=>{
 $('add').onsubmit=async e=>{
   e.preventDefault();
   const name=$('new').value;
-  if(name.trim()&&await call('POST','',{name,...repeat('rep','gone','days','due')})&&$('new').value===name){$('new').value=$('at').value='';$('gone').checked=$('all').checked=false}
+  if(!name.trim()||adding)return;
+  adding=true;
+  await readTyped();
+  if($('new').value===name&&await call('POST','',{name:reading?.name??name,...repeat('rep','gone','days','due')})&&$('new').value===name){$('new').value=wasRead=plain='';use(null);$('at').value='';$('gone').checked=$('all').checked=false}
+  adding=false;
 };
+// The board reads "Call Steve tomorrow at noon" as "Call Steve", tomorrow, in the afternoon (typed.py). It sets the menus, and every one can still be changed.
+let reading=null, before, wasRead='', plain='', reads=0, pause, adding=false;
+const menus=()=>({rep:$('rep').value,due:$('due').value,at:$('at').value,days:picked('days')});
+const setMenus=m=>{$('rep').value=m.rep;$('due').value=m.due;$('at').value=m.at;setDays('days',m.days);showBox('rep','gone','days','due')};
+const timing=({name,...r}={})=>JSON.stringify(r);
+function use(r){
+  if(r&&!reading)before=menus();
+  if(timing(r??{})!==timing(reading??{}))setMenus(r?{rep:r.weekdays?'days':r.due?'date':r.freq??before.rep,due:r.due??before.due,at:r.at??before.at,days:r.weekdays??before.days}:before); // a menu that was changed by hand stays, until the words say something else
+  const was=reading;reading=r;$('read').hidden=!r;$('read').firstElementChild.textContent=r?.name??'';if(r?.note!==was?.note||!was)$('read').children[1].textContent=r?.note??'';
+}
+async function readTyped(){
+  clearTimeout(pause);
+  const name=$('new').value, n=++reads;
+  if(name===wasRead)return;
+  const freq=(reading?before:menus()).rep;
+  const s=/\S\s+\S/.test(name)&&!(plain&&name.startsWith(plain))?await ask('/api/typed',{name,freq:freq==='days'?'week':freq==='date'?undefined:freq}):{};
+  if(n!==reads)return;
+  if(!s.error)wasRead=name;
+  use(s.read??null);
+}
+$('new').oninput=()=>{clearTimeout(pause);pause=setTimeout(readTyped,250)};
+$('add').onchange=e=>{if(e.target.id!=='new')$('read').children[1].textContent=''}; // the menus say it now
+$('read').lastElementChild.onclick=()=>{plain=wasRead=$('new').value;use(null);$('new').focus()};
 $('editform').onsubmit=async e=>{
   e.preventDefault();
   const name=$('ename').value;

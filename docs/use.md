@@ -30,6 +30,30 @@ All your devices show the same chores. Other people on the board have [their own
 
 A new day starts at 4 in the morning. Thus, a chore that you do after midnight counts for the evening before.
 
+### Type the day and the time
+
+You can also type when you want to do the chore. The board then fills in the menus.
+
+1. Type, for example, `Call Steve tomorrow at noon`.
+2. Look at the menus and at the line "Saves as". It shows the name and the time. If something is not correct, change the menus. To keep all the words in the name, click "Keep what I typed".
+3. Click "Add".
+
+**Result:** The board has the chore "Call Steve" for tomorrow, in the afternoon.
+
+| You can type | Examples |
+| --- | --- |
+| A day | `today`, `tomorrow`, `on Friday`, `next Monday`, `in 3 days`, `March 5`, `on the 1st` |
+| A time | `at noon`, `at 5pm`, `in the morning`, `tonight` |
+| How often | `every day`, `every Monday and Thursday`, `on weekdays`, `every month` |
+
+- This operates only in English.
+- "Friday" is the next Friday. If today is Friday, it is the Friday of the next week.
+- "Next Friday" is the Friday of the next week. A week starts on Monday.
+- If the time is over for today, the board selects tomorrow.
+- A chore has a part of the day, not an exact time. Thus, a time such as `3:30 pm` stays in the name, and the board selects "Afternoon".
+- "By Friday" stays in the name, because it does not tell the board on which day you want to do the chore.
+- The board also ignores words that it cannot use, for example `every 2 weeks`.
+
 ### Parts of the day
 
 | Part | Starts at |

@@ -6,7 +6,7 @@
 
 ## What it does
 
-- **Shows one thing to do now.** The full list is there too, but you don't have to face it. Chores repeat daily, weekly, monthly or on the days you choose.
+- **Shows one thing to do now.** The full list is there too, but you don't have to face it. Chores repeat daily, weekly, monthly or on the days you choose. Type "Call Steve tomorrow at noon" and the board fills in the rest.
 - **Tells you when to leave.** It reads your calendar, works out the drive and counts down, with time to park.
 - **Reads the calendar you have.** Google, Outlook, iCloud, Fastmail, Nextcloud and others. It never changes them.
 - **Alerts you** on phones and computers, or through ntfy, Pushover or Home Assistant.

@@ -2,6 +2,11 @@
 
 Newest first. The number is the one in Settings, under About.
 
+## Next version
+
+- You can type when a chore is for. "Call Steve tomorrow at noon" fills in the day and the part of the day, and saves as "Call Steve". You see it before you
+  add it, and can change it or keep what you typed
+
 ## 1.3.1, December 2026
 
 - Restoring a backup asks for the owner's password, for uploaded files and saved copies

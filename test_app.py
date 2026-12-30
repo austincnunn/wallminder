@@ -37,6 +37,7 @@ import maps
 import net
 import push
 import tv
+import typed
 import webcal
 
 JPEG = b"\xff\xd8\xff\xe0\0\x04\0\0\xff\xc0\0\x11\x08" + struct.pack(">HH", 1080, 1920)  # the start of one, 1920 wide
@@ -755,6 +756,93 @@ SHARED_ICS = '''BEGIN:VEVENT
 DTSTART;VALUE=DATE:20270108
 SUMMARY:Payday
 END:VEVENT'''
+
+
+class Typed(unittest.TestCase):
+    """What the form makes of a typed chore. Today is a Wednesday."""
+
+    def read(self, text, now="13:00", often="once", today=date(2026, 12, 30)):
+        r = typed.read(text, now, today, app.PARTS, often)
+        return r and tuple(r.values())
+
+    def test_day_and_part(self):
+        for text, want in {
+            "Call Steve tomorrow at noon": ("Call Steve", "once", None, "2026-12-31", "12:00"),
+            "tomorrow at noon call Steve": ("call Steve", "once", None, "2026-12-31", "12:00"),
+            "Tomorrow: call Steve": ("Call Steve", "once", None, "2026-12-31", None),
+            "Call Steve, tommorow evening.": ("Call Steve", "once", None, "2026-12-31", "17:00"),
+            "Call Steve tonight": ("Call Steve", "once", None, None, "20:00"),
+            "Call Steve today": ("Call Steve", "once", None, None, None),
+            "Movie friday night": ("Movie", "once", None, "2027-01-01", "20:00"),
+            "Call mom wednesday": ("Call mom", "once", None, "2027-01-06", None),
+            "Call mom this wednesday": ("Call mom", "once", None, None, None),
+            "Call mom next monday": ("Call mom", "once", None, "2027-01-04", None),
+            "Renew passport in two weeks": ("Renew passport", "once", None, "2027-01-13", None),
+            "Pay rent on the 1st": ("Pay rent", "once", None, "2027-01-01", None),
+            "Dentist on Friday, January 8th": ("Dentist", "once", None, "2027-01-08", None),
+            "Party Feb 29": ("Party", "once", None, "2028-02-29", None),
+            "Pay taxes 2027-04-15": ("Pay taxes", "once", None, "2027-04-15", None),
+        }.items():
+            self.assertEqual(self.read(text), want, text)
+
+    def test_repeats(self):
+        for text, want in {
+            "Take pills every morning": ("Take pills", "day", None, None, "08:00"),
+            "Trash every mon, wed, and fri at 5pm": ("Trash", "week", [0, 2, 4], None, "17:00"),
+            "Trash on Tuesdays": ("Trash", "week", [1], None, None),
+            "Every week on Monday mop the floor": ("Mop the floor", "week", [0], None, None),
+            "Yoga every weekday": ("Yoga", "week", [0, 1, 2, 3, 4], None, None),
+            "Vacuum weekly": ("Vacuum", "week", None, None, None),
+            "Pay rent every month": ("Pay rent", "month", None, None, None),
+        }.items():
+            self.assertEqual(self.read(text), want, text)
+
+    def test_exact_times_stay_in_the_name(self):
+        for text, want in {
+            "Call Steve at 3:30 pm tomorrow": ("Call Steve at 3:30 pm", "once", None, "2026-12-31", "12:00"),
+            "Call Steve at 15:00": ("Call Steve at 15:00", None, None, None, "12:00"),
+            "Write essay sat 10am": ("Write essay 10am", "once", None, "2027-01-02", "08:00"),
+            "Lunch 12:30pm fri": ("Lunch 12:30pm", "once", None, "2027-01-01", "12:00"),
+            "Dinner friday evening at 7": ("Dinner at 7", "once", None, "2027-01-01", "17:00"),
+            "Dinner friday at 7": ("Dinner at 7", "once", None, "2027-01-01", None),  # could be either
+            "Bins every day at 6am": ("Bins at 6am", "day", None, None, None),  # before the first part, so it isn't held back
+            "Feed the cat every day at 8am and 8pm": ("Feed the cat at 8am and 8pm", "day", None, None, None),
+        }.items():
+            self.assertEqual(self.read(text), want, text)
+
+    def test_a_time_that_is_over_means_tomorrow(self):
+        self.assertEqual(self.read("Call Steve at noon"), ("Call Steve", "once", None, "2026-12-31", "12:00"))
+        self.assertEqual(self.read("Call Steve in the morning"), ("Call Steve", "once", None, "2026-12-31", "08:00"))
+        self.assertEqual(self.read("Call Steve at noon", now="09:00"), ("Call Steve", None, None, None, "12:00"))
+        self.assertEqual(self.read("Call Steve at noon", often="day"), ("Call Steve", None, None, None, "12:00"))
+
+    def test_leaves_other_words_alone(self):
+        for text in ("Call Steve", "Tomorrow", "tomorrow at noon", "Buy Sunday paper", "Watch Monday Night Football", "Buy a night light", "Prepare for Friday", "Submit report by Friday",
+                     "Pay by 5pm", "Stay until Friday", "Trash every other Monday", "Water cactus every 2 weeks", "Move Friday meeting to Monday", "Compare Monday and Tuesday",
+                     "Meet on the 5th floor", "Look at 3 houses", "Work 9am-5pm", "Get out in the sun", "Plan next week's meals", "Party Feb 30", "Call Steve tomorrow and Bob on Friday",
+                     "Clean gutters every year on March 5", "Read about today's news", "Write weekly report"):
+            self.assertIsNone(self.read(text), text)
+
+    def test_every_result_can_be_saved(self):
+        for text in ("Call Steve tomorrow at noon", "Trash every mon and thu", "Pay rent every month", "Call Steve \0 tonight"):
+            r = typed.read(text, "13:00", date(2026, 12, 30), app.PARTS)
+            self.assertEqual(app.fields(r)["name"], r["name"])
+
+    def test_long_text_is_quick(self):
+        start = time.perf_counter()
+        for text in ("every mon, " * 20, "at " * 70, "1 " * 100, "tom" + "m" * 197, "in the " * 30, "a, " * 70, "on mondays and " * 14):
+            self.read(text[:200])
+        self.assertLess(time.perf_counter() - start, 1)
+
+    def test_after_midnight_it_is_still_yesterday(self):
+        got = app.read_typed({"name": "Call Steve tomorrow", "freq": "once"}, datetime(2026, 12, 31, 1))
+        self.assertEqual(got["read"]["due"], "2026-12-31")
+
+    def test_says_it_as_the_list_will(self):
+        for text, want in {"Call Steve tomorrow at noon": "Afternoon. Just once, tomorrow.", "Trash every mon and thu": "Every Mon and Thu.", "Stretch at 8am": "Morning. Just once, tomorrow.",
+                           "Call Steve at 3pm": "Afternoon.", "Vacuum weekly": "Every week."}.items():
+            self.assertEqual(app.read_typed({"name": text, "freq": "once"}, datetime(2026, 12, 30, 9))["read"]["note"], want, text)
+        self.assertEqual(app.read_typed({"name": "Call Steve"}), {"read": None})
 
 
 class Backups(Base):
@@ -2221,7 +2309,7 @@ class SignIn(Base):
         self.assertEqual((tv("GET", "/api/calendar")[0], tv("GET", "/api/session")[1]["role"]), (200, "look"))
         for method, path in ([("PATCH", "/api/items/1"), ("DELETE", "/api/items/1"), ("POST", "/api/items"), ("GET", "/api/settings"),
                               ("DELETE", "/api/devices/1")] + sorted(app.ACCESS)
-                             + [("POST", "/api/" + p) for p in ("travel", "vacation", "all-day", "refresh", "calendars", "accounts", "settings")]):
+                             + [("POST", "/api/" + p) for p in ("travel", "typed", "vacation", "all-day", "refresh", "calendars", "accounts", "settings")]):
             self.assertEqual(tv(method, path, {"done": True})[0], 403, (method, path))
         self.assertFalse(owner("GET", "/api/items")[1][0]["done"])
         code = owner("POST", "/api/code", {"look": False})[1]["code"]

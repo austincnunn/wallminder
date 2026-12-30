@@ -53,7 +53,7 @@ A home address in a test copy sends real questions to the map services. Leave it
 
     check/all.sh
 
-It takes about a minute. You should see one line that ends with `OK` for each of the 9 groups in `test_app.py`, and one with `fail 0`. A
+It takes about a minute. You should see one line that ends with `OK` for each of the 10 groups in `test_app.py`, and one with `fail 0`. A
 missing line is a failure too. If the app's code is next to this folder, there is also a line `apps: ok`. You need Python 3.15 and Node 22 or later. On Debian and Ubuntu, also install `tzdata-legacy`. It runs these at the same time:
 
 - `.venv/bin/python -m unittest`: the server. One class or test: `.venv/bin/python -m unittest test_app.Board`
@@ -98,6 +98,7 @@ GitHub does both by itself, with the files in `.github/workflows/`:
 | `tv.py` | When a wall TV goes dark, wakes or shows art, with sundown and sunup |
 | `art/` | The pictures for a wall TV. `art.json` says where each one is from. `more.json` lists those that the board may download. Only add what anyone may use, look at each one first, and credit it in `CREDITS.md` |
 | `qr.mjs` | Makes the QR code for adding a phone |
+| `typed.py` | Reads the day and time out of a typed chore. The page and the apps ask it through `/api/typed` |
 | `themes.json` | The themes. The tests check that each one is readable |
 | `test_app.py`, `leave.test.mjs`, `tv.test.mjs`, `qr.test.mjs` | The tests |
 | `install/compose.yaml` | The one file that people download |
@@ -114,6 +115,8 @@ Keep these as they are unless the change is about them.
 - A chore can repeat on its own weekdays (`days`). `due` holds the day it is next wanted. It stays on Today until ticked, or goes away the next day with
   auto-dismiss (`dismiss`).
 - A chore can wait for a part of the day (`PARTS`, stored as its start in `at`). Until then it is on the list, but never the one thing to do now.
+- Words like "tomorrow at noon" in a new chore fill in the menus, and leave the name (`typed.py`). It only takes what it is sure of, the form shows the
+  result before it is saved, and an exact time stays in the name, since a chore only knows the part of the day.
 - Later hides a chore until tomorrow (`later`) and never changes the days it repeats on.
 - Pressing Later on the same chore day after day counts as skips in a row (`skips`). Undo takes one back, and Done starts over. Pookie Mode shows its red
   screen before the skip that reaches the number in Settings, and always lets people skip anyway. It is off until someone turns it on.

@@ -42,6 +42,7 @@ import caldav
 import maps
 import net
 import tv
+import typed
 import webcal
 
 VERSION = "1.3.1"
@@ -668,6 +669,20 @@ def add(db, body, today=None):
                (f["name"], f["freq"], days, due, bool(days) and f.get("dismiss", False), f.get("at"), db.person, for_all(db, f)))
 
 
+def read_typed(body, clock=None):
+    """What a typed chore says about when, for the form to show before it is saved."""
+    clock, f = clock or datetime.now(), fields(body)
+    if "name" not in f:
+        raise ValueError("Name is required")
+    today = chore_day(clock)
+    read = typed.read(f["name"], f"{clock:%H:%M}" if clock.hour >= DAY_STARTS else "24:00", today, PARTS, f.get("freq"))
+    if read:  # in the words of the list, since a phone's keyboard can cover the menus
+        due = upcoming(read["weekdays"], today).isoformat() if read["weekdays"] else read["due"]
+        said = [dict(PARTS).get(read["at"]), read["freq"] and note(read["freq"], None, today, due, None, read["weekdays"])]
+        read["note"] = " ".join(f"{s}." for s in said if s)
+    return {"read": read}
+
+
 def room(db, table):
     """Nobody can fill the board so far that its backups can't be restored any more (see check_rows)."""
     if db.execute(f"SELECT count(*) FROM {table} WHERE account = ?", (db.person,)).fetchone()[0] >= 20_000 // auth.PEOPLE:
@@ -758,6 +773,7 @@ def calendar(db):
                    "live": maps.live.get((e["address"], e["start"])) if e["drives"] else None} for e in everything(db.person) if not (hide and e["all_day"])]
     return {"backup_failed": db.person == auth.owner(db)["id"] and bool(backup.state(db)["error"]), "state": state(db.person), "old": not all(f["ok"] for f in webcal.listing(db.person)) or bool(caldav.cache["checked"]) and time.time() * 1000 - caldav.cache["checked"] > 1_200_000, "checked": caldav.cache["checked"], "cushion": maps.CUSHION, "clock": CLOCK,
             "dates": True,  # for the apps: this board knows one-offs for a day
+            "typed": True,  # and can read the day and time out of what someone types
             "drives_by": "google" if maps.FINDER == "google" else "osm",
             "vacation": {"on": bool(away), "until": away and away["until"]}, "hide_all_day": hide, "pookie": auth.saved(db, "pookie", json.dumps(POOKIE)),
             "family": auth.family(db), "tv": on_tv(db, events), "events": events}
@@ -1293,11 +1309,13 @@ class Handler:
             result = change_alerts(db, self.path, self.body(), me)
             db.commit()
             return self.reply(200, result)
-        cal = {("GET", "/api/calendar"), ("POST", "/api/travel"), ("POST", "/api/vacation"), ("POST", "/api/all-day"), ("POST", "/api/pookie"), ("POST", "/api/tv"), ("POST", "/api/tv/feeds"), ("POST", "/api/refresh"), ("POST", "/api/calendars"), ("POST", "/api/accounts"), ("GET", "/api/settings"), ("POST", "/api/settings")}
+        cal = {("GET", "/api/calendar"), ("POST", "/api/travel"), ("POST", "/api/vacation"), ("POST", "/api/all-day"), ("POST", "/api/pookie"), ("POST", "/api/tv"), ("POST", "/api/tv/feeds"), ("POST", "/api/refresh"), ("POST", "/api/typed"), ("POST", "/api/calendars"), ("POST", "/api/accounts"), ("GET", "/api/settings"), ("POST", "/api/settings")}
         m = re.fullmatch(r"/api/items(?:/(\d{1,18}))?", self.path)
         action = (self.command, bool(m and m[1]))
         if (self.command, self.path) not in cal and (not m or action not in {("GET", False), ("POST", False), ("PATCH", True), ("DELETE", True)}):
             return self.reply(404, {"error": "Not found"})
+        if self.path == "/api/typed":
+            return self.reply(200, read_typed(self.body()))
         finish_vacation(db)
         db.commit()  # change() starts its own
         slow = {"/api/calendars": change_calendars, "/api/accounts": change_accounts, "/api/tv/feeds": change_art_feeds}
