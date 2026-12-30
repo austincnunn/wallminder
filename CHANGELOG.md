@@ -2,7 +2,7 @@
 
 Newest first. The number is the one in Settings, under About.
 
-## Next version
+## 1.4.0, December 2026
 
 - You can type when a chore is for. "Call Steve tomorrow at noon" fills in the day and the part of the day, and saves as "Call Steve". You see it before you
   add it, and can change it or keep what you typed
