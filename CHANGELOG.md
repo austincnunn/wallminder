@@ -2,6 +2,12 @@
 
 Newest first. The number is the one in Settings, under About.
 
+## 1.5.0, December 2026
+
+- An iPhone or iPad app can keep its own copy of your chores, so that they work while the board is out of reach. It sends your changes when the board
+  is back. A tick from one device and a new name from another both stay
+- The update saves a copy of your data first. Version 1.4.0 can't read the data after the update
+
 ## 1.4.0, December 2026
 
 - You can type when a chore is for. "Call Steve tomorrow at noon" fills in the day and the part of the day, and saves as "Call Steve". You see it before you
