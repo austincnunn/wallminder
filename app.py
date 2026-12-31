@@ -841,10 +841,13 @@ def sync(db, body):
     if not isinstance(changes, list) or type(now) is not int:
         raise ValueError("changes must be a list, and now the time")
     clock, refused = time.time_ns() // 1_000_000, []
+    # Only a clock that is plainly off is corrected. Otherwise the time on the way would move a change's time each time it is sent,
+    # and one that arrives late could then undo a newer one.
+    ahead = now - clock if abs(now - clock) > 30_000 else 0
     for n, one in enumerate(changes):
         db.execute("SAVEPOINT one")
         try:
-            apply(db, one, clock, now - clock)
+            apply(db, one, clock, ahead)
         except ValueError as e:  # the phone hears about it, and the changes after it still count
             db.execute("ROLLBACK TO one")
             refused.append({"change": n, "error": str(e)})

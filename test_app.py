@@ -826,6 +826,15 @@ class Sync(Base):
             chore = self.sync(self.add() | {"time": int(then * 1000)}, self.edit(0, done=True) | {"time": int(then * 1000) + 1000}, ahead=ahead)["chores"][0]
             self.assertAlmostEqual(chore["done_at"], then, delta=5)
 
+    def test_a_change_that_arrives_late_does_not_undo_a_newer_one(self):
+        self.sync(self.add())
+        tick, untick = self.edit(1, done=True), self.edit(1, done=False)
+        untick["time"] = tick["time"] + 1
+        self.sync(tick, untick)
+        time.sleep(0.02)
+        app.sync(self.db, {"now": time.time_ns() // 1_000_000 - 5000, "changes": [tick]})  # sent before the untick, five seconds on the way
+        self.assertIsNone(self.sync()["chores"][0]["done_at"])
+
     def test_tick_and_untick_from_a_phone_whose_clock_is_fast(self):
         self.sync(self.add())
         chore = self.sync(self.edit(2, done=True), self.edit(1, done=False), ahead=3_600_000)["chores"][0]
