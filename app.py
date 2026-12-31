@@ -12,6 +12,7 @@ import json
 import os
 import re
 import resource
+import secrets
 import shutil
 import signal
 import socket
@@ -46,8 +47,8 @@ import typed
 import webcal
 
 VERSION = "1.4.0"
-API, OLDEST_APP = 1, 1  # raise API when an app needs something new here, and OLDEST_APP when older apps stop working
-SCHEMA = 5  # raise it with every change to the tables, which also has to work on an older board
+API, OLDEST_APP = 2, 1  # raise API when an app needs something new here, and OLDEST_APP when older apps stop working
+SCHEMA = 6  # raise it with every change to the tables, which also has to work on an older board
 
 DB = os.environ.get("DB_PATH", "data/board.db")
 PORT = int(os.environ.get("PORT") or 8020)
@@ -142,10 +143,14 @@ def tables(db):
     # dismiss: a weekday chore that was missed waits for its next day instead of staying on Today.
     # at: when the part of the day it is for starts (see PARTS), or nothing.
     # skips: how often in a row Later was pressed, for Pookie Mode.
+    # uid: the chore's name between the board and a phone that keeps its own copy. A phone can make one up before the board has seen the chore.
     have = {c["name"] for c in db.execute("PRAGMA table_info(items)")}
-    for name, kind in (("due", "TEXT"), ("later", "TEXT"), ("dismiss", "INTEGER NOT NULL DEFAULT 0"), ("at", "TEXT"), ("days", "TEXT"), ("skips", "INTEGER NOT NULL DEFAULT 0")):
+    for name, kind in (("due", "TEXT"), ("later", "TEXT"), ("dismiss", "INTEGER NOT NULL DEFAULT 0"), ("at", "TEXT"), ("days", "TEXT"), ("skips", "INTEGER NOT NULL DEFAULT 0"), ("uid", "TEXT")):
         if name not in have:
             db.execute(f"ALTER TABLE items ADD COLUMN {name} {kind}")
+    db.execute("UPDATE items SET uid = lower(hex(randomblob(16))) WHERE uid IS NULL")
+    # When something last changed, in milliseconds, so that of two changes to the same thing the newer one wins.
+    db.execute("CREATE TABLE IF NOT EXISTS stamps (what TEXT PRIMARY KEY, at INTEGER NOT NULL)")
     db.execute("CREATE TABLE IF NOT EXISTS drives (home TEXT, address TEXT, minutes INTEGER, PRIMARY KEY (home, address))")
     # account: whose it is. In settings, 0 is for the whole board (see auth.OWN).
     for table, name, kind in (("travel", "title", "minutes INTEGER NOT NULL"), ("settings", "name", "value TEXT NOT NULL")):
@@ -569,6 +574,12 @@ def note(freq, done_at, today, due=None, later=None, days=None):
     return f"Done {day:%A}" if freq == "week" else f"Done {day:%b} {day.day}"
 
 
+# What can change on its own, as what is sent and what is stored. A change to one kind leaves the others alone.
+KINDS = {"name": ("name", "name"), "repeat": ("freq weekdays due", "freq days due"), "at": ("at", "at"), "done": ("done", "done_at"),
+         "later": ("later", "later"), "dismiss": ("dismiss", "dismiss"), "shared": ("shared", "shared")}
+UID = re.compile("[0-9A-Za-z-]{16,64}")
+
+
 def seen(db):
     """Which chores someone sees and may change, as a condition and its values: their own, and in a family also those for everyone."""
     return "(account = ? OR shared AND ?)", (db.person, auth.family(db))
@@ -658,15 +669,15 @@ def not_past(day, today):
     return day
 
 
-def add(db, body, today=None):
+def add(db, body, today=None, uid=None):
     f, today = fields(body), today or chore_day(datetime.now())
     if "name" not in f or "freq" not in f:
         raise ValueError("Name and frequency are required")
     room(db, "items")
     days = f.get("days") if f["freq"] == "week" else None
     due = upcoming(days, today).isoformat() if days else not_past(f.get("due"), today) if f["freq"] == "once" else None
-    db.execute("INSERT INTO items (name, freq, days, due, dismiss, at, account, shared) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-               (f["name"], f["freq"], days, due, bool(days) and f.get("dismiss", False), f.get("at"), db.person, for_all(db, f)))
+    db.execute("INSERT INTO items (name, freq, days, due, dismiss, at, account, shared, uid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+               (f["name"], f["freq"], days, due, bool(days) and f.get("dismiss", False), f.get("at"), db.person, for_all(db, f), uid or secrets.token_hex(16)))
 
 
 def read_typed(body, clock=None):
@@ -697,7 +708,8 @@ def for_all(db, f):
 
 def change(db, item_id, body, now=None):
     f = fields(body)
-    now = int(now or time.time())
+    now = now or time.time()
+    at, now = int(now * 1000), int(now)
     if not db.in_transaction:
         db.execute("BEGIN IMMEDIATE")
     some, whom = seen(db)
@@ -740,6 +752,111 @@ def change(db, item_id, body, now=None):
                 f.get("at", r["at"]), skips, item_id))
     if "shared" in f and f["shared"] != bool(r["shared"]):  # one that is no longer for everyone goes back to whoever added it
         db.execute("UPDATE items SET shared = ? WHERE id = ?", (for_all(db, f), item_id))
+    new = db.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone()
+    for kind, (sent, kept) in KINDS.items():  # the page sends the whole form, so only what is different counts as changed
+        if any(n in body for n in sent.split()) and any(new[c] != r[c] for c in kept.split()):
+            stamp(db, f"{r['uid']} {kind}", at)
+
+
+def delete(db, item_id, at=None):
+    """Says whether there was one to delete. It is remembered, so that a phone can't add it again."""
+    some, whom = seen(db)
+    r = db.execute(f"SELECT uid FROM items WHERE id = ? AND {some}", (item_id, *whom)).fetchone()
+    if r:
+        db.execute("DELETE FROM items WHERE id = ?", (item_id,))
+        db.executemany("DELETE FROM stamps WHERE what = ?", [(f"{r['uid']} {kind}",) for kind in KINDS])
+        stamp(db, f"{r['uid']} gone", at or time.time_ns() // 1_000_000)
+    return bool(r)
+
+
+def stamp(db, what, at):
+    db.execute("INSERT INTO stamps (what, at) VALUES (?, ?) ON CONFLICT (what) DO UPDATE SET at = max(at, excluded.at)", (what, at))
+
+
+def newer(db, what, at):
+    r = db.execute("SELECT at FROM stamps WHERE what = ?", (what,)).fetchone()
+    return r is None or at >= r["at"]
+
+
+def setting_name(db, kind, body):
+    """What a change to someone's setting is stamped as. A travel time is its event's own, and only a digest of the title is kept."""
+    if kind == "travel":
+        return f"{db.person} travel {hashlib.sha256(str(isinstance(body, dict) and body.get('title')).encode()).hexdigest()}"
+    return f"{db.person} {kind}"
+
+
+def apply(db, one, clock, ahead):
+    """One change from a phone, made at `time` by the phone's clock. One that something newer has overtaken does nothing,
+    and neither does one that was applied before."""
+    if not isinstance(one, dict) or type(one.get("time")) is not int:
+        raise ValueError("A change needs a time")
+    what = [k for k in ("add", "change", "delete", "vacation", "all_day", "travel") if k in one]
+    if len(what) != 1:
+        raise ValueError("A change must say one thing to do")
+    what, body = what[0], one[what[0]]
+    at = min(one["time"] - ahead, clock)  # by the board's clock, so that a phone whose clock is off neither always wins nor always loses
+    if at <= 0:
+        raise ValueError("A change needs a time")
+    when = datetime.fromtimestamp(at / 1000)
+    if what in ("vacation", "all_day", "travel"):
+        name = setting_name(db, what, body)
+        if not newer(db, name, at):
+            return
+        if what == "vacation":
+            set_vacation(db, body, chore_day(when))
+        else:
+            (set_all_day if what == "all_day" else set_travel)(db, body)
+        return stamp(db, name, at)
+    uid = one.get("uid")
+    if not isinstance(uid, str) or not UID.fullmatch(uid):
+        raise ValueError("A chore needs an ID")
+    if what == "add":
+        if not (db.execute("SELECT 1 FROM items WHERE uid = ?", (uid,)).fetchone() or db.execute("SELECT 1 FROM stamps WHERE what = ?", (f"{uid} gone",)).fetchone()):
+            add(db, body, chore_day(when), uid)
+        return
+    some, whom = seen(db)
+    r = db.execute(f"SELECT id FROM items WHERE uid = ? AND {some}", (uid, *whom)).fetchone()
+    if r is None:  # gone, and that wins
+        return
+    if what == "delete":  # it wins over any edit, older or newer
+        return delete(db, r["id"], at)
+    if not isinstance(body, dict):
+        raise ValueError("Expected an object")
+    kinds, fresh = [], {}
+    for kind, (sent, _) in KINDS.items():
+        some_fields = {n: body[n] for n in sent.split() if n in body}
+        if some_fields and newer(db, f"{uid} {kind}", at):
+            kinds.append(kind)
+            fresh |= some_fields
+    if fresh:
+        change(db, r["id"], fresh, at / 1000)
+        for kind in kinds:  # also one that changed nothing, so that an older change can't undo what this one meant
+            stamp(db, f"{uid} {kind}", at)
+
+
+def sync(db, body):
+    """Takes the changes a phone made on its own, in the order it made them, and answers with everything it keeps.
+    A question can be 10,000 bytes, so a long list comes in several. Sending one again does no harm."""
+    changes, now = (body.get("changes"), body.get("now")) if isinstance(body, dict) else (None, None)
+    if not isinstance(changes, list) or type(now) is not int:
+        raise ValueError("changes must be a list, and now the time")
+    clock, refused = time.time_ns() // 1_000_000, []
+    for n, one in enumerate(changes):
+        db.execute("SAVEPOINT one")
+        try:
+            apply(db, one, clock, now - clock)
+        except ValueError as e:  # the phone hears about it, and the changes after it still count
+            db.execute("ROLLBACK TO one")
+            refused.append({"change": n, "error": str(e)})
+        db.execute("RELEASE one")
+    finish_vacation(db)
+    family, (some, whom) = auth.family(db), seen(db)
+    return {"refused": refused, "family": family, "vacation": vacation(db), "hide_all_day": hides_all_day(db),
+            "travel": dict(db.execute("SELECT title, minutes FROM travel WHERE account = ?", (db.person,)).fetchall()),
+            "chores": [{"uid": r["uid"], "id": r["id"], "name": r["name"], "freq": r["freq"], "weekdays": r["days"] and [int(n) for n in r["days"]],
+                        "due": r["due"], "later": r["later"], "at": r["at"], "dismiss": bool(r["dismiss"]), "shared": bool(r["shared"] and family),
+                        "skips": r["skips"], "done_at": r["done_at"], "prev_done_at": r["prev_done_at"]}
+                       for r in db.execute(f"SELECT * FROM items WHERE {some} ORDER BY id", whom)]}
 
 
 def everything(person):
@@ -996,9 +1113,10 @@ def check_rows(rows):
             and len({a["name"].casefold() for a in people}) == len(people) and all(r["account"] in ids for t in ("items", "travel") for r in rows[t]))
     for r in rows["items"]:
         f = fields({"name": r["name"], "freq": r["freq"], "at": r["at"]})  # raises on its own
-        good = (good and f["name"] == r["name"] and whole(r["id"], 1, 10**15) and whole(r["dismiss"], 0, 1) and whole(r["shared"], 0, 1) and whole(r["skips"], 0, 10**6)
+        good = (good and f["name"] == r["name"] and whole(r["id"], 1, 10**15) and isinstance(r["uid"], str) and bool(UID.fullmatch(r["uid"])) and whole(r["dismiss"], 0, 1) and whole(r["shared"], 0, 1) and whole(r["skips"], 0, 10**6)
                 and all(r[t] is None or whole(r[t], 0, 2**32) for t in ("done_at", "prev_done_at")) and all(r[d] is None or is_day(r[d]) for d in ("due", "later"))
                 and (r["days"] is None and (r["due"] is None or r["freq"] == "once") or r["freq"] == "week" and r["due"] and isinstance(r["days"], str) and re.fullmatch("[0-6]{1,7}", r["days"], re.ASCII)))
+    good = good and len({r["uid"] for r in rows["items"]}) == len(rows["items"])
     good = good and all(text(r["title"], 1000) and whole(r["minutes"], 0, 240) for r in rows["travel"])
     if not good:
         raise ValueError("a row is wrong")
@@ -1309,7 +1427,7 @@ class Handler:
             result = change_alerts(db, self.path, self.body(), me)
             db.commit()
             return self.reply(200, result)
-        cal = {("GET", "/api/calendar"), ("POST", "/api/travel"), ("POST", "/api/vacation"), ("POST", "/api/all-day"), ("POST", "/api/pookie"), ("POST", "/api/tv"), ("POST", "/api/tv/feeds"), ("POST", "/api/refresh"), ("POST", "/api/typed"), ("POST", "/api/calendars"), ("POST", "/api/accounts"), ("GET", "/api/settings"), ("POST", "/api/settings")}
+        cal = {("GET", "/api/calendar"), ("POST", "/api/travel"), ("POST", "/api/vacation"), ("POST", "/api/all-day"), ("POST", "/api/pookie"), ("POST", "/api/tv"), ("POST", "/api/tv/feeds"), ("POST", "/api/refresh"), ("POST", "/api/typed"), ("POST", "/api/sync"), ("POST", "/api/calendars"), ("POST", "/api/accounts"), ("GET", "/api/settings"), ("POST", "/api/settings")}
         m = re.fullmatch(r"/api/items(?:/(\d{1,18}))?", self.path)
         action = (self.command, bool(m and m[1]))
         if (self.command, self.path) not in cal and (not m or action not in {("GET", False), ("POST", False), ("PATCH", True), ("DELETE", True)}):
@@ -1325,6 +1443,8 @@ class Handler:
         if self.path in slow:
             slow[self.path](db, self.body(), me)
             result = settings(db)
+        elif self.path == "/api/sync":
+            result = sync(db, self.body())
         elif self.path == "/api/settings":
             found = save_settings(db, self.body(), me) if self.command == "POST" else ""
             result = settings(db) | {"found": found}
@@ -1342,14 +1462,16 @@ class Handler:
                 set_vacation(db, self.body())
             elif self.command == "POST":
                 set_travel(db, self.body())
+            changed = {"/api/all-day": "all_day", "/api/vacation": "vacation", "/api/travel": "travel"}.get(self.path)
+            if changed:  # so that an older change from a phone doesn't undo it
+                stamp(db, setting_name(db, changed, self.body()), time.time_ns() // 1_000_000)
             result = all_calendars(db) if everyones else calendar(db)
         elif self.command == "POST":
             add(db, self.body())
         elif self.command == "PATCH":
             change(db, int(m[1]), self.body())
         elif self.command == "DELETE":
-            some, whom = seen(db)
-            db.execute(f"DELETE FROM items WHERE id = ? AND {some}", (int(m[1]), *whom))
+            delete(db, int(m[1]))
         if m:
             result = all_items(db) if everyones else listing(db)
         db.commit()

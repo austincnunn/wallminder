@@ -759,6 +759,92 @@ SUMMARY:Payday
 END:VEVENT'''
 
 
+class Sync(Base):
+    UID = "phone-chore-0000001"
+
+    def sync(self, *changes, ahead=0):
+        out = app.sync(self.db, {"now": time.time_ns() // 1_000_000 + ahead, "changes": [c | {"time": c["time"] + ahead} for c in changes]})
+        self.db.commit()
+        return out
+
+    def made(self, minutes_ago, **change):
+        return change | {"time": (time.time_ns() // 1_000_000) - minutes_ago * 60_000}
+
+    def add(self, **body):
+        return self.made(60, add={"name": "Bins", "freq": "day"} | body, uid=self.UID)
+
+    def edit(self, minutes_ago, **body):
+        return self.made(minutes_ago, change=body, uid=self.UID)
+
+    def web(self, **body):
+        app.change(self.db, self.db.execute("SELECT id FROM items").fetchone()[0], body)
+        self.db.commit()
+
+    def test_a_chore_from_a_phone_is_added_once(self):
+        one = self.add()
+        self.assertEqual([c["uid"] for c in self.sync(one, one)["chores"]], [self.UID])
+        self.assertEqual(len(self.sync(one)["chores"]), 1)
+
+    def test_a_tick_and_a_rename_both_survive(self):
+        self.sync(self.add())
+        self.web(name="Rubbish")
+        chore = self.sync(self.edit(5, done=True))["chores"][0]
+        self.assertEqual((chore["name"], bool(chore["done_at"])), ("Rubbish", True))
+
+    def test_of_two_changes_to_the_same_thing_the_newer_wins(self):
+        self.sync(self.add())
+        self.web(name="On the board")
+        self.assertEqual(self.sync(self.edit(5, name="Older"))["chores"][0]["name"], "On the board")
+        newer = self.made(-0, change={"name": "Newer"}, uid=self.UID)
+        newer["time"] += 1
+        self.assertEqual(self.sync(newer)["chores"][0]["name"], "Newer")
+
+    def test_a_form_that_leaves_the_name_alone_does_not_count_as_a_rename(self):
+        self.sync(self.add())
+        self.web(name="Bins", freq="week")
+        chore = self.sync(self.edit(5, name="Rubbish", freq="month"))["chores"][0]
+        self.assertEqual((chore["name"], chore["freq"]), ("Rubbish", "week"))
+
+    def test_a_delete_wins_and_stays(self):
+        one = self.add()
+        self.sync(one)
+        self.assertTrue(app.delete(self.db, 1))
+        self.db.commit()
+        out = self.sync(one, self.edit(0, name="Back again"))
+        self.assertEqual((out["chores"], out["refused"]), ([], []))
+
+    def test_a_delete_from_a_phone_wins_over_a_newer_edit(self):
+        self.sync(self.add())
+        self.web(name="Edited later")
+        self.assertEqual(self.sync(self.made(30, delete=True, uid=self.UID))["chores"], [])
+
+    def test_a_tick_counts_when_it_was_made_even_if_the_phones_clock_is_off(self):
+        then = time.time() - 3 * 86400
+        for ahead in (0, 3_600_000, -3_600_000):
+            self.db.execute("DELETE FROM items")
+            self.db.execute("DELETE FROM stamps")
+            chore = self.sync(self.add() | {"time": int(then * 1000)}, self.edit(0, done=True) | {"time": int(then * 1000) + 1000}, ahead=ahead)["chores"][0]
+            self.assertAlmostEqual(chore["done_at"], then, delta=5)
+
+    def test_tick_and_untick_from_a_phone_whose_clock_is_fast(self):
+        self.sync(self.add())
+        chore = self.sync(self.edit(2, done=True), self.edit(1, done=False), ahead=3_600_000)["chores"][0]
+        self.assertIsNone(chore["done_at"])
+
+    def test_one_bad_change_does_not_stop_the_rest(self):
+        out = self.sync(self.add(), self.edit(2, name=""), self.edit(1, shared=True, name="Half done"), self.edit(0, done=True))
+        self.assertEqual([r["change"] for r in out["refused"]], [1, 2])
+        self.assertEqual((out["chores"][0]["name"], bool(out["chores"][0]["done_at"])), ("Bins", True))
+
+    def test_settings_go_along(self):
+        app.set_travel(self.db, {"title": "Dentist", "minutes": 30})
+        app.stamp(self.db, app.setting_name(self.db, "travel", {"title": "Dentist"}), time.time_ns() // 1_000_000)
+        self.db.commit()
+        out = self.sync(self.made(5, travel={"title": "Dentist", "minutes": 10}), self.made(5, travel={"title": "Gym", "minutes": 15}),
+                        self.made(1, all_day={"hide": True}), self.made(1, vacation={"on": True, "until": None}))
+        self.assertEqual((out["travel"], out["hide_all_day"], bool(out["vacation"])), ({"Dentist": 30, "Gym": 15}, True, True))
+
+
 class Typed(unittest.TestCase):
     """What the form makes of a typed chore. Today is a Wednesday."""
 
@@ -2187,6 +2273,17 @@ class SignIn(Base):
         d = self.device(**how)
         self.assertEqual(d("POST", "/api/join", {"code": owner("POST", "/api/code", {"look": look})[1]["code"]})[0], 200)
         return d
+
+    def test_a_phone_syncs_over_the_network(self):
+        owner, now = self.owner(), lambda: time.time_ns() // 1_000_000
+        sync = lambda d, *changes: d("POST", "/api/sync", {"now": now(), "changes": list(changes)})
+        self.assertEqual([sync(d)[0] for d in (self.device(), self.joined(owner, True))], [401, 403])
+        self.assertEqual(owner("POST", "/api/travel", {"title": "Dentist", "minutes": 30})[0], 200)
+        older = {"time": now() - 60_000, "travel": {"title": "Dentist", "minutes": 10}}
+        add = {"time": now(), "uid": "phone-chore-0000001", "add": {"name": "Bins", "freq": "day"}}
+        status, out = sync(self.joined(owner, False), older, add)[:2]
+        self.assertEqual((status, out["travel"], [c["name"] for c in out["chores"]]), (200, {"Dentist": 30}, ["Bins"]))
+        self.assertEqual(self.chores(owner), ["Bins"])
 
     def test_alerts_belong_to_a_device(self):
         owner = self.owner()

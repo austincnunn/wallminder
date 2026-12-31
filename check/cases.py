@@ -172,8 +172,7 @@ def run(db, one):
         elif "change" in one:
             app.change(db, one["id"], one["change"], when.timestamp())
         elif "delete" in one:
-            some, whom = app.seen(db)
-            if not db.execute(f"DELETE FROM items WHERE id = ? AND {some}", (one["delete"], *whom)).rowcount:
+            if not app.delete(db, one["delete"]):
                 error = "missing"  # the board answers with the list all the same
         elif "vacation" in one:
             app.set_vacation(db, one["vacation"], today)

@@ -247,7 +247,7 @@ def check_file(path):
         if len(parts) > 100 or not any(p[:2] == ("table", "items") for p in parts):  # an empty file is a good, empty database
             raise ValueError("no chores table, or too many")
         for kind, name, table, sql in parts:
-            own = table in TABLES + ("drives", "devices", "codes", "sqlite_sequence") or re.fullmatch(r"sqlite_stat\d", table)
+            own = table in TABLES + ("drives", "stamps", "devices", "codes", "sqlite_sequence") or re.fullmatch(r"sqlite_stat\d", table)
             if not own or not (kind == "table" and name == table and "VIRTUAL" not in sql.upper() or kind == "index" and sql is None):
                 raise ValueError("unexpected " + kind)
         for table in {p[2] for p in parts}:  # each name was just checked

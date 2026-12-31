@@ -135,6 +135,9 @@ Keep these as they are unless the change is about them.
 - A wall TV moves everything a little each minute. The server works out all times for 7 days, so the TV apps need no sun and no address. The Apple TV and
   Android apps follow the same rules as `tv.mjs`, and boards without `tv` in `/api/calendar` only get the moving.
 - Alerts follow the same rules as the countdown, and the iPhone app has a copy of them. They are off until someone turns them on.
+- `/api/sync` is for an app that keeps its own copy of the chores. It sends what changed, each with a `uid` and a time, and `now` by its
+  own clock. It gets back every chore and setting. Chores keep their `uid` for good, and `stamps` keeps when each kind of thing last
+  changed, so the newer of two changes wins. A new way to change a chore, the vacation, all-day events or a travel time has to stamp it too.
 - Before a change to the database's layout, raise `SCHEMA` in `app.py`. The board then saves a copy first, and an older version refuses newer data.
 - When the apps need something new from the API, raise `API` in `app.py`. When a change stops older apps from working, raise
   `OLDEST_APP`.
