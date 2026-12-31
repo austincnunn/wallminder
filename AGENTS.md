@@ -53,7 +53,7 @@ A home address in a test copy sends real questions to the map services. Leave it
 
     check/all.sh
 
-It takes about a minute. You should see one line that ends with `OK` for each of the 10 groups in `test_app.py`, and one with `fail 0`. A
+It takes about a minute. You should see one line that ends with `OK` for each of the 11 groups in `test_app.py`, and one with `fail 0`. A
 missing line is a failure too. If the app's code is next to this folder, there is also a line `apps: ok`. You need Python 3.15 and Node 22 or later. On Debian and Ubuntu, also install `tzdata-legacy`. It runs these at the same time:
 
 - `.venv/bin/python -m unittest`: the server. One class or test: `.venv/bin/python -m unittest test_app.Board`
@@ -99,6 +99,7 @@ GitHub does both by itself, with the files in `.github/workflows/`:
 | `art/` | The pictures for a wall TV. `art.json` says where each one is from. `more.json` lists those that the board may download. Only add what anyone may use, look at each one first, and credit it in `CREDITS.md` |
 | `qr.mjs` | Makes the QR code for adding a phone |
 | `typed.py` | Reads the day and time out of a typed chore. The page and the apps ask it through `/api/typed` |
+| `check/cases.py` | Prints the chore rules and typed dates as test cases, so that a copy of them in another language can be checked. Its first lines say how to read them |
 | `themes.json` | The themes. The tests check that each one is readable |
 | `test_app.py`, `leave.test.mjs`, `tv.test.mjs`, `qr.test.mjs` | The tests |
 | `install/compose.yaml` | The one file that people download |

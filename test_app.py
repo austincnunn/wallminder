@@ -39,6 +39,7 @@ import push
 import tv
 import typed
 import webcal
+from check import cases
 
 JPEG = b"\xff\xd8\xff\xe0\0\x04\0\0\xff\xc0\0\x11\x08" + struct.pack(">HH", 1080, 1920)  # the start of one, 1920 wide
 
@@ -843,6 +844,22 @@ class Typed(unittest.TestCase):
                            "Call Steve at 3pm": "Afternoon.", "Vacuum weekly": "Every week."}.items():
             self.assertEqual(app.read_typed({"name": text, "freq": "once"}, datetime(2026, 12, 30, 9))["read"]["note"], want, text)
         self.assertEqual(app.read_typed({"name": "Call Steve"}), {"read": None})
+
+
+class Cases(unittest.TestCase):
+    """check/cases.py, which a copy of the rules in another language is checked against."""
+
+    def test_they_hold_every_kind_of_answer(self):
+        clock, out = app.CLOCK, cases.build()
+        steps = [s for c in out["chores"] for s in c["steps"]]
+        items = [i for s in steps for i in s["list"]]
+        self.assertEqual({i["group"] for i in items}, {"day", "week", "month", "ahead"})
+        for flag in ("done", "now", "later", "wait", "shared", "dismiss"):
+            self.assertEqual({i[flag] for i in items}, {True, False}, flag)
+        self.assertIn("missing", [s.get("error") for s in steps])
+        self.assertTrue(any(w["read"] for w in out["typed"]))
+        self.assertEqual(app.CLOCK, clock)
+        self.assertEqual(json.loads(json.dumps(out)), json.loads(json.dumps(cases.build())))  # the same every time
 
 
 class Backups(Base):
